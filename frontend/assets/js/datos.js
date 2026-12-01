@@ -89,7 +89,7 @@ function escaparHtml(texto) {
 // fecha y hora actual
 function ahora() {
     return new Date();
-    //return new Date('2026-10-15T13:00:00'); // para probar: jueves despues de las 12 (plazo vencido)
+    //return new Date('2026-12-04T13:00:00'); // para probar: viernes despues de las 12 (plazo vencido)
 }
 
 // devuelve el nombre del dia de una fecha, ej: '2026-10-19' -> 'lunes'
@@ -133,7 +133,7 @@ function lunesDe(fecha) {
 }
 
 // lunes de la semana para la que se pide: la que viene, o la siguiente
-// si el plazo de la que viene ya cerro (jueves 12 hs)
+// si el plazo de la que viene ya cerro (viernes 12 hs)
 function lunesSemanaQueViene() {
     const lunes = sumarDias(lunesDe(fechaTexto(ahora())), 7);
     if (ahora() >= calcularPlazo(lunes)) {
@@ -142,23 +142,23 @@ function lunesSemanaQueViene() {
     return lunes;
 }
 
-// plazo para pedir o modificar: el jueves anterior a esa semana, a las 12 hs
+// plazo para pedir o modificar: el viernes anterior a esa semana, a las 12 hs
 // (la misma regla la controla el backend en Plazos.java)
 function calcularPlazo(fechaDeLaSemana) {
     const dia = new Date(fechaDeLaSemana + 'T00:00:00');
     const lunes = new Date(dia);
     lunes.setDate(dia.getDate() - ((dia.getDay() + 6) % 7)); // vuelve al lunes de esa semana
     const plazo = new Date(lunes);
-    plazo.setDate(lunes.getDate() - 4); // 4 dias antes del lunes es el jueves anterior
+    plazo.setDate(lunes.getDate() - 3); // 3 dias antes del lunes es el viernes anterior
     plazo.setHours(12, 0, 0, 0); // a las 12 hs
     return plazo;
 }
 
-// texto del plazo, ej: 'jueves 15/10 a las 12 hs'
+// texto del plazo, ej: 'viernes 04/12 a las 12 hs'
 function textoPlazo(plazo) {
     const dia = String(plazo.getDate()).padStart(2, '0');
     const mes = String(plazo.getMonth() + 1).padStart(2, '0');
-    return `jueves ${dia}/${mes} a las 12 hs`;
+    return `viernes ${dia}/${mes} a las 12 hs`;
 }
 
 // ---------- platos y menus (M3) ----------

@@ -99,8 +99,8 @@ class MenuServiceTest {
     }
 
     @Test
-    void despuesDelJuevesALas12PasaALaSemanaSiguiente() {
-        assertEquals(LUNES, Plazos.lunesSemanaQueViene(LocalDateTime.of(2026, 12, 3, 11, 59)));
-        assertEquals(LUNES.plusWeeks(1), Plazos.lunesSemanaQueViene(LocalDateTime.of(2026, 12, 3, 12, 0)));
+    void despuesDelViernesALas12PasaALaSemanaSiguiente() {
+        assertEquals(LUNES, Plazos.lunesSemanaQueViene(LocalDateTime.of(2026, 12, 4, 11, 59)));
+        assertEquals(LUNES.plusWeeks(1), Plazos.lunesSemanaQueViene(LocalDateTime.of(2026, 12, 4, 12, 0)));
     }
 }

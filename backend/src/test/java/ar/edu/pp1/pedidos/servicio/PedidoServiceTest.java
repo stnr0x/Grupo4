@@ -28,6 +28,7 @@ import ar.edu.pp1.pedidos.dto.PedidoResponse;
 import ar.edu.pp1.pedidos.entidad.MenuDia;
 import ar.edu.pp1.pedidos.entidad.MenuPlato;
 import ar.edu.pp1.pedidos.entidad.Pedido;
+import ar.edu.pp1.pedidos.entidad.PedidoDia;
 import ar.edu.pp1.pedidos.entidad.Usuario;
 import ar.edu.pp1.pedidos.excepcion.ReglaNegocioException;
 import ar.edu.pp1.pedidos.repositorio.DiaNoLaborableRepository;
@@ -46,7 +47,7 @@ class PedidoServiceTest {
 
     private static final ZoneId ARGENTINA = ZoneId.of("America/Argentina/Buenos_Aires");
 
-    // semana del lunes 16/11/2026; el plazo cierra el jueves 12/11 a las 12
+    // semana del lunes 16/11/2026; el plazo cierra el viernes 13/11 a las 12
     private static final LocalDate LUNES = LocalDate.of(2026, 11, 16);
 
     @Mock PedidoRepository pedidoRepository;
@@ -144,17 +145,83 @@ class PedidoServiceTest {
     }
 
     @Test
-    void elJuevesAntesDeLas12TodaviaSePuedePedir() {
-        PedidoResponse pedido = servicioEl(12, 11).crear(pedidoDeLucia(10L, 1L, LUNES)); // jueves 12/11 11:00
+    void elViernesAntesDeLas12TodaviaSePuedePedir() {
+        PedidoResponse pedido = servicioEl(13, 11).crear(pedidoDeLucia(10L, 1L, LUNES)); // viernes 13/11 11:00
 
         assertEquals(Pedido.BORRADOR, pedido.estado());
     }
 
     @Test
-    void elJuevesDesdeLas12ElPlazoEstaCerrado() {
+    void elViernesDesdeLas12ElPlazoEstaCerrado() {
         ReglaNegocioException error = assertThrows(ReglaNegocioException.class,
-                () -> servicioEl(12, 12).crear(pedidoDeLucia(10L, 1L, LUNES))); // jueves 12/11 12:00
+                () -> servicioEl(13, 12).crear(pedidoDeLucia(10L, 1L, LUNES))); // viernes 13/11 12:00
 
-        assertEquals("El plazo para pedir esa semana ya cerró (jueves anterior a las 12 hs).", error.getMessage());
+        assertEquals("El plazo para pedir esa semana ya cerró (viernes anterior a las 12 hs).", error.getMessage());
+    }
+
+    // un pedido de Lucia ya guardado, con su linea (para probar modificar y cancelar)
+    private Pedido pedidoGuardado(String estado, LocalDate fecha) {
+        Pedido pedido = new Pedido();
+        pedido.setId(99L);
+        pedido.setIdUsuario(3L);
+        pedido.setEstado(estado);
+        PedidoDia linea = new PedidoDia();
+        linea.setIdPedido(99L);
+        linea.setIdMenuDia(10L);
+        linea.setIdPlato(1L);
+        linea.setFechaEntrega(fecha);
+        when(pedidoRepository.findById(99L)).thenReturn(Optional.of(pedido));
+        when(pedidoDiaRepository.findByIdPedidoOrderByFechaEntrega(99L)).thenReturn(List.of(linea));
+        return pedido;
+    }
+
+    @Test
+    void modificarUnConfirmadoLoVuelveABorrador() {
+        Pedido pedido = pedidoGuardado(Pedido.CONFIRMADO, LUNES);
+
+        servicioEl(12, 18).modificar(99L, pedidoDeLucia(10L, 1L, LUNES));
+
+        assertEquals(Pedido.BORRADOR, pedido.getEstado());
+        assertEquals(20, milanesaLunes.getStockDisponible()); // devuelve 1 y descuenta 1
+    }
+
+    @Test
+    void unConfirmadoSePuedeCancelarAntesDelCierre() {
+        Pedido pedido = pedidoGuardado(Pedido.CONFIRMADO, LUNES);
+
+        servicioEl(12, 18).cambiarEstado(99L, Pedido.CANCELADO);
+
+        assertEquals(Pedido.CANCELADO, pedido.getEstado());
+        assertEquals(21, milanesaLunes.getStockDisponible()); // volvio la porcion
+    }
+
+    @Test
+    void despuesDelCierreNoSeCancelaNiSeModifica() {
+        Pedido pedido = pedidoGuardado(Pedido.CONFIRMADO, LUNES);
+
+        assertThrows(ReglaNegocioException.class, () -> servicioEl(13, 12).cambiarEstado(99L, Pedido.CANCELADO));
+        assertThrows(ReglaNegocioException.class,
+                () -> servicioEl(13, 12).modificar(99L, pedidoDeLucia(10L, 1L, LUNES)));
+        assertEquals(Pedido.CONFIRMADO, pedido.getEstado());
+    }
+
+    @Test
+    void unPedidoDeUnaSemanaCerradaNoSePuedeMoverAOtra() {
+        pedidoGuardado(Pedido.CONFIRMADO, LUNES.minusWeeks(1)); // su semana ya cerro
+
+        ReglaNegocioException error = assertThrows(ReglaNegocioException.class,
+                () -> servicioEl(11, 18).modificar(99L, pedidoDeLucia(10L, 1L, LUNES))); // la nueva esta abierta
+
+        assertEquals("El plazo para cambiar este pedido ya cerró.", error.getMessage());
+        verify(pedidoDiaRepository, never()).deleteByIdPedido(99L);
+    }
+
+    @Test
+    void unCanceladoNoSeModificaNiSeConfirma() {
+        pedidoGuardado(Pedido.CANCELADO, LUNES);
+
+        assertThrows(ReglaNegocioException.class,
+                () -> servicioEl(11, 18).modificar(99L, pedidoDeLucia(10L, 1L, LUNES)));
+        assertThrows(ReglaNegocioException.class, () -> servicioEl(11, 18).cambiarEstado(99L, Pedido.CONFIRMADO));
     }
 }

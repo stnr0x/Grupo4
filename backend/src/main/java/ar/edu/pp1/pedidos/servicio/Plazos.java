@@ -17,14 +17,14 @@ public final class Plazos {
         return fecha.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 
-    // plazo para pedir o modificar: el jueves anterior a esa semana, a las 12 hs
+    // plazo para pedir o modificar: el viernes anterior a esa semana, a las 12 hs
     public static LocalDateTime plazoDe(LocalDate fecha) {
-        return lunesDe(fecha).minusDays(4).atTime(LocalTime.NOON);
+        return lunesDe(fecha).minusDays(3).atTime(LocalTime.NOON);
     }
 
     // lunes de la semana para la que el empleado pide: la que viene, o la
-    // siguiente si el plazo de la que viene ya cerro (jueves 12 hs).
-    // Ej: martes 01/12 -> 07/12 · viernes 04/12 -> 14/12.
+    // siguiente si el plazo de la que viene ya cerro (viernes 12 hs).
+    // Ej: martes 01/12 -> 07/12 · viernes 04/12 12:00 -> 14/12.
     // (La misma regla esta en lunesSemanaQueViene() de datos.js.)
     public static LocalDate lunesSemanaQueViene(LocalDateTime ahora) {
         LocalDate lunes = lunesDe(ahora.toLocalDate()).plusWeeks(1);

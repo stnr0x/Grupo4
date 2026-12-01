@@ -8,7 +8,7 @@ let notas = {}; // nota opcional de cada dia: { idMenuDia: 'Sin sal' } (columna 
 const MAX_NOTA = 200; // el mismo limite que @Size(max = 200) del backend y VARCHAR(200) de la tabla
 let asistencia = []; // dias de asistencia guardados, ej: ['lunes', 'miercoles']
 let pedidoEditando = null; // pedido que se esta modificando (viene de Mis pedidos)
-let plazo = null; // jueves a las 12 hs anterior a la semana del menu
+let plazo = null; // viernes a las 12 hs anterior a la semana del menu
 let lunesPedido = null; // lunes de la semana para la que se pide
 let eligiendo = false; // true si la pantalla esta mostrando los platos para elegir
 
@@ -61,7 +61,7 @@ async function cargarDatos() {
         const pedidoSemana = buscarPedidoDeLaSemana(pedidos, lunesPedido, idUsuario);
         const idEditar = Number(new URLSearchParams(location.search).get('editar')); // menu.html?editar=1
 
-        if (pedidoSemana !== undefined && pedidoSemana.id === idEditar && pedidoSemana.estado === 'BORRADOR' && plazoAbierto) {
+        if (pedidoSemana !== undefined && pedidoSemana.id === idEditar && plazoAbierto) {
             empezarEdicion(pedidoSemana); // viene de Mis pedidos a modificar
         } else if (pedidoSemana !== undefined) {
             mostrarPedidoHecho(pedidoSemana); // ya pidio esta semana
@@ -120,7 +120,11 @@ function empezarEdicion(pedido) {
             }
         }
     }
-    document.querySelector('#leyenda-plazo').textContent = `Estás modificando tu pedido. Podés cambiarlo hasta el ${textoPlazo(plazo)}.`;
+    let leyenda = `Estás modificando tu pedido. Podés cambiarlo hasta el ${textoPlazo(plazo)}.`;
+    if (pedido.estado === 'CONFIRMADO') {
+        leyenda = leyenda + ' Al guardar vuelve a quedar pendiente: confirmalo de nuevo desde Mis pedidos, o se confirma solo al cerrar el plazo.';
+    }
+    document.querySelector('#leyenda-plazo').textContent = leyenda;
     document.querySelector('#btn-guardar-pedido').textContent = 'Guardar cambios';
 }
 
@@ -133,9 +137,12 @@ function mostrarPedidoHecho(pedido) {
         detalle = detalle + `<li><strong>${nombresLindos[nombreDia(pd.fechaEntrega)]} ${formatearFecha(pd.fechaEntrega)}:</strong> ${escaparHtml(plato.nombre)}${nota}</li>`;
     }
 
-    let aviso = 'Tu pedido está confirmado y ya no se puede modificar.';
-    if (pedido.estado === 'BORRADOR') {
-        aviso = `Podés modificarlo o cancelarlo desde Mis pedidos hasta el ${textoPlazo(plazo)}. Después se confirma automáticamente.`;
+    let aviso = 'El plazo cerró: tu pedido ya no se puede modificar.';
+    if (ahora() < plazo) {
+        aviso = `Podés modificarlo o cancelarlo desde Mis pedidos hasta el ${textoPlazo(plazo)}.`;
+        if (pedido.estado === 'BORRADOR') {
+            aviso = aviso + ' Después se confirma automáticamente.';
+        }
     }
 
     tarjetaPedidoHecho.innerHTML = `

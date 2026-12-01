@@ -33,7 +33,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Responde 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Hay 6 platos (los del script)', () => pm.expect(pm.response.json().length).to.eql(6));"
+                  "pm.test('Hay 12 platos (los del script)', () => pm.expect(pm.response.json().length).to.eql(12));"
                 ]
               }
             }
@@ -751,12 +751,12 @@
           ]
         },
         {
-          "name": "Admin: borrar un plato que está en un menú → 400",
+          "name": "Admin: borrar un plato publicado → 400",
           "request": {
             "method": "DELETE",
             "header": [],
             "url": "{{base}}/platos/1",
-            "description": "Regla de PlatoService.borrar: solo se borra un plato que NUNCA se usó en menu_plato ni en pedido_dia (si no, se romperían el historial y el consolidado)."
+            "description": "Regla de PlatoService.borrar: no se borra un plato que estuvo en un menú PUBLICADO o que alguien pidió."
           },
           "event": [
             {
@@ -859,7 +859,7 @@
             "method": "GET",
             "header": [],
             "url": "{{base}}/menus?idUsuario=3",
-            "description": "MenuService.listarParaEmpleado: solo la semana que se pide (la que viene, o la siguiente si ya pasó el jueves 12 hs), solo menús publicados, sin días no laborables y solo los días que Lucía asiste. Los borradores no salen del backend. El resultado depende de la fecha en que se corra."
+            "description": "MenuService.listarParaEmpleado: solo la semana que se pide (la que viene, o la siguiente si ya pasó el viernes 12 hs), solo menús publicados, sin días no laborables y solo los días que Lucía asiste. Los borradores no salen del backend. El resultado depende de la fecha en que se corra."
           },
           "event": [
             {
@@ -925,7 +925,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Responde 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Mensaje: es no laborable', () => pm.expect(pm.response.json().mensaje).to.include('es no laborable'));"
+                  "pm.test('Mensaje: no laborable, o ya pasó el límite para cambiar el menú', () => pm.expect(pm.response.json().mensaje).to.match(/no laborable|ya no se puede cambiar/));"
                 ]
               }
             }
@@ -1436,7 +1436,7 @@
               }
             ],
             "url": "{{base}}/pedidos",
-            "description": "El plazo de esa semana cerró el jueves 22/10 a las 12 (Plazos.plazoDe).",
+            "description": "El plazo de esa semana cerró el viernes 23/10 a las 12 (Plazos.plazoDe).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"idUsuario\": 2,\n  \"pedidoDias\": [\n    {\n      \"idMenuDia\": 4,\n      \"idPlato\": 5,\n      \"fechaEntrega\": \"2026-10-29\"\n    }\n  ]\n}",
@@ -1505,7 +1505,7 @@
               }
             ],
             "url": "{{base}}/pedidos/{{idPedido}}",
-            "description": "PedidoService.modificar: devuelve el stock de las líneas viejas, las borra y graba las nuevas (sigue en BORRADOR).",
+            "description": "PedidoService.modificar: devuelve el stock de las líneas viejas, las borra y graba las nuevas (queda en BORRADOR).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"idUsuario\": 3,\n  \"pedidoDias\": [\n    { \"idMenuDia\": {{menuLunes}}, \"idPlato\": 2, \"fechaEntrega\": \"2026-12-21\" },\n    { \"idMenuDia\": {{menuMartes}}, \"idPlato\": 4, \"fechaEntrega\": \"2026-12-22\", \"comentario\": \"Porción chica\" }\n  ]\n}",
@@ -1545,7 +1545,7 @@
                 "exec": [
                   "pm.test('Responde 200', () => pm.response.to.have.status(200));",
                   "const ps = pm.response.json();",
-                  "pm.test('Dos pedidos', () => pm.expect(ps.length).to.eql(2));",
+                  "pm.test('Cinco pedidos (4 del script y el nuevo)', () => pm.expect(ps.length).to.eql(5));",
                   "pm.test('El pedido 2 tiene el comentario Sin picante', () => pm.expect(ps.find(p => p.id === 2).pedidoDias.map(d => d.comentario)).to.include('Sin picante'));"
                 ]
               }
@@ -1658,7 +1658,7 @@
           ]
         },
         {
-          "name": "Cancelar un pedido ya confirmado → 400",
+          "name": "Confirmar un pedido ya confirmado → 400",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1671,7 +1671,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"estado\": \"CANCELADO\"\n}",
+              "raw": "{\n  \"estado\": \"CONFIRMADO\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1687,6 +1687,77 @@
                 "exec": [
                   "pm.test('Responde 400', () => pm.response.to.have.status(400));",
                   "pm.test('Mensaje: ya está confirmado', () => pm.expect(pm.response.json().mensaje).to.include('ya está confirmado'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Modificar un confirmado → vuelve a BORRADOR",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/pedidos/{{idPedido}}",
+            "description": "PedidoService.modificar: antes del cierre (viernes 12 hs) también se puede modificar un CONFIRMADO; vuelve a BORRADOR.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idUsuario\": 3,\n  \"pedidoDias\": [\n    { \"idMenuDia\": {{menuLunes}}, \"idPlato\": 2, \"fechaEntrega\": \"2026-12-21\" },\n    { \"idMenuDia\": {{menuMartes}}, \"idPlato\": 4, \"fechaEntrega\": \"2026-12-22\", \"comentario\": \"Porción chica\" }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Ahora lunes y martes', () => pm.expect(pm.response.json().pedidoDias.map(d => d.fechaEntrega)).to.eql(['2026-12-21','2026-12-22']));",
+                  "pm.test('Vuelve a BORRADOR', () => pm.expect(pm.response.json().estado).to.eql('BORRADOR'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmarlo de nuevo",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/pedidos/{{idPedido}}/estado",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"CONFIRMADO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('CONFIRMADO', () => pm.expect(pm.response.json().estado).to.eql('CONFIRMADO'));"
                 ]
               }
             }
@@ -1907,7 +1978,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Responde 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Están los 4 del script y los 2 nuevos', () => pm.expect(pm.response.json().length).to.eql(6));"
+                  "pm.test('Están los 68 del script y los 2 nuevos', () => pm.expect(pm.response.json().length).to.eql(70));"
                 ]
               }
             }

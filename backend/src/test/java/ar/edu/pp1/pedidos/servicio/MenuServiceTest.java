@@ -1,7 +1,11 @@
 package ar.edu.pp1.pedidos.servicio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -15,8 +19,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.pp1.pedidos.dto.SemanaMenuRequest;
 import ar.edu.pp1.pedidos.entidad.Asistencia;
 import ar.edu.pp1.pedidos.entidad.MenuDia;
+import ar.edu.pp1.pedidos.excepcion.ReglaNegocioException;
 import ar.edu.pp1.pedidos.repositorio.DiaNoLaborableRepository;
 import ar.edu.pp1.pedidos.repositorio.MenuDiaRepository;
 import ar.edu.pp1.pedidos.repositorio.MenuPlatoRepository;
@@ -96,6 +102,27 @@ class MenuServiceTest {
         when(asistenciaService.listar(LUCIA, LUNES, LUNES.plusDays(5))).thenReturn(List.of());
 
         assertEquals(0, service.listarParaEmpleado(LUCIA).size());
+    }
+
+    private SemanaMenuRequest semanaDel(LocalDate lunes) {
+        return new SemanaMenuRequest(lunes, true, 1L, List.of(new SemanaMenuRequest.DiaMenu(lunes, List.of(1L))));
+    }
+
+    @Test
+    void elMenuSePublicaHastaElJuevesALas12() {
+        when(platoRepository.existsById(1L)).thenReturn(true);
+        when(menuDiaRepository.save(any(MenuDia.class))).thenAnswer(i -> i.getArgument(0));
+
+        serviceA(LocalDateTime.of(2026, 12, 3, 11, 59)).guardarSemana(semanaDel(LUNES)); // no falla
+
+        verify(menuDiaRepository).save(any(MenuDia.class));
+    }
+
+    @Test
+    void desdeElJuevesALas12ElMenuYaNoSeToca() {
+        assertThrows(ReglaNegocioException.class,
+                () -> serviceA(LocalDateTime.of(2026, 12, 3, 12, 0)).guardarSemana(semanaDel(LUNES)));
+        verify(menuDiaRepository, never()).save(any());
     }
 
     @Test

@@ -314,6 +314,95 @@ footer {
     margin: 10px 0 0;
 }
 
+/* aviso de menu sin publicar */
+.aviso-menu {
+    background-color: #FFF4D6;
+    border-left: 4px solid #B8862B;
+    border-radius: 6px;
+    padding: 12px 16px;
+    color: #5A381C;
+    font-weight: 600;
+}
+
+.aviso-menu.vencido {
+    background-color: #FBEAEA;
+    border-left-color: #A71732;
+    color: #A71732;
+}
+
+.etiqueta-semana {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: #7A6A5A;
+}
+
+/* carta de la semana: se marcan los platos NO disponibles */
+.resumen-carta {
+    text-align: center;
+    color: #6B4423;
+    font-weight: 600;
+}
+
+#dias-editor.menu-grid {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+#dias-editor h3,
+.titulo-categoria {
+    text-transform: capitalize;
+}
+
+.opcion-carta {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    margin: 4px 0;
+    border: 1px solid #E0D4C0;
+    border-radius: 8px;
+    background-color: #FFFFFF;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.opcion-carta .marca {
+    font-size: 12px;
+    color: #2E7D32;
+}
+
+.opcion-carta.no-disponible {
+    background-color: #F1ECE4;
+    color: #9A8B7A;
+}
+
+.opcion-carta.no-disponible span:first-child {
+    text-decoration: line-through;
+}
+
+.opcion-carta.no-disponible .marca {
+    color: #A71732;
+}
+
+.editor-bloqueado .opcion-carta {
+    cursor: not-allowed;
+}
+
+.titulo-categoria {
+    grid-column: 1 / -1;
+    margin: 12px 0 0;
+    color: #6B4423;
+    border-bottom: 2px solid #DCCDB5;
+    padding-bottom: 4px;
+}
+
+@media (max-width: 620px) {
+    #dias-editor.menu-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
 /* ---------- catalogo de platos ---------- */
 .seccion-platos {
     margin-top: 40px;

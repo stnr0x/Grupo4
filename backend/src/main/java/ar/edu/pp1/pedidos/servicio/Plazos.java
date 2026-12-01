@@ -22,6 +22,12 @@ public final class Plazos {
         return lunesDe(fecha).minusDays(3).atTime(LocalTime.NOON);
     }
 
+    // limite del admin para publicar o cambiar el menu: un dia antes del cierre
+    // (jueves 12 hs), asi los empleados tienen al menos 24 hs para pedir
+    public static LocalDateTime limitePublicacion(LocalDate fecha) {
+        return plazoDe(fecha).minusDays(1);
+    }
+
     // lunes de la semana para la que el empleado pide: la que viene, o la
     // siguiente si el plazo de la que viene ya cerro (viernes 12 hs).
     // Ej: martes 01/12 -> 07/12 · viernes 04/12 12:00 -> 14/12.

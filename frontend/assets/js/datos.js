@@ -154,11 +154,19 @@ function calcularPlazo(fechaDeLaSemana) {
     return plazo;
 }
 
+// limite del admin para publicar o cambiar el menu de una semana: un dia antes del
+// cierre, jueves 12 hs (la misma regla esta en Plazos.limitePublicacion)
+function calcularLimiteMenu(fechaDeLaSemana) {
+    const limite = calcularPlazo(fechaDeLaSemana);
+    limite.setDate(limite.getDate() - 1);
+    return limite;
+}
+
 // texto del plazo, ej: 'viernes 04/12 a las 12 hs'
 function textoPlazo(plazo) {
     const dia = String(plazo.getDate()).padStart(2, '0');
     const mes = String(plazo.getMonth() + 1).padStart(2, '0');
-    return `viernes ${dia}/${mes} a las 12 hs`;
+    return `${nombresLindos[nombresDias[plazo.getDay()]].toLowerCase()} ${dia}/${mes} a las 12 hs`;
 }
 
 // ---------- platos y menus (M3) ----------

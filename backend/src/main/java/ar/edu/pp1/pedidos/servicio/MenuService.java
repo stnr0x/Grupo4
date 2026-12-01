@@ -86,12 +86,17 @@ public class MenuService {
     }
 
     // Guarda (borrador) o publica los menus de una semana, de lunes a sabado.
-    // Reglas: no se toca una semana que ya tiene pedidos, y en un dia no
-    // laborable no puede haber menu.
+    // Reglas: no se toca una semana que ya tiene pedidos ni una que paso el limite
+    // (jueves anterior a las 12 hs), y en un dia no laborable no puede haber menu.
     @Transactional
     public List<MenuDia> guardarSemana(SemanaMenuRequest semana) {
         LocalDate lunes = Plazos.lunesDe(semana.lunes());
         LocalDate sabado = lunes.plusDays(5);
+
+        if (!LocalDateTime.now(reloj).isBefore(Plazos.limitePublicacion(lunes))) {
+            throw new ReglaNegocioException(
+                    "El menú de esa semana ya no se puede cambiar: el límite era el jueves anterior a las 12 hs.");
+        }
 
         for (MenuDia menu : menuDiaRepository.findByFechaBetweenOrderByFecha(lunes, sabado)) {
             if (pedidoDiaRepository.existsByIdMenuDia(menu.getId())) {

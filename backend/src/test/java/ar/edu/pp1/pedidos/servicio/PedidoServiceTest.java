@@ -47,7 +47,7 @@ class PedidoServiceTest {
 
     private static final ZoneId ARGENTINA = ZoneId.of("America/Argentina/Buenos_Aires");
 
-    // semana del lunes 16/11/2026; el plazo cierra el viernes 13/11 a las 12
+    // semana del lunes 16/11/2026; el plazo cierra el jueves 12/11 a las 12
     private static final LocalDate LUNES = LocalDate.of(2026, 11, 16);
 
     @Mock PedidoRepository pedidoRepository;
@@ -145,18 +145,18 @@ class PedidoServiceTest {
     }
 
     @Test
-    void elViernesAntesDeLas12TodaviaSePuedePedir() {
-        PedidoResponse pedido = servicioEl(13, 11).crear(pedidoDeLucia(10L, 1L, LUNES)); // viernes 13/11 11:00
+    void elJuevesAntesDeLas12TodaviaSePuedePedir() {
+        PedidoResponse pedido = servicioEl(12, 11).crear(pedidoDeLucia(10L, 1L, LUNES)); // jueves 12/11 11:00
 
         assertEquals(Pedido.BORRADOR, pedido.estado());
     }
 
     @Test
-    void elViernesDesdeLas12ElPlazoEstaCerrado() {
+    void elJuevesDesdeLas12ElPlazoEstaCerrado() {
         ReglaNegocioException error = assertThrows(ReglaNegocioException.class,
-                () -> servicioEl(13, 12).crear(pedidoDeLucia(10L, 1L, LUNES))); // viernes 13/11 12:00
+                () -> servicioEl(12, 12).crear(pedidoDeLucia(10L, 1L, LUNES))); // jueves 12/11 12:00
 
-        assertEquals("El plazo para pedir esa semana ya cerró (viernes anterior a las 12 hs).", error.getMessage());
+        assertEquals("El plazo para pedir esa semana ya cerró (jueves anterior a las 12 hs).", error.getMessage());
     }
 
     // un pedido de Lucia ya guardado, con su linea (para probar modificar y cancelar)
@@ -179,7 +179,7 @@ class PedidoServiceTest {
     void modificarUnConfirmadoLoVuelveABorrador() {
         Pedido pedido = pedidoGuardado(Pedido.CONFIRMADO, LUNES);
 
-        servicioEl(12, 18).modificar(99L, pedidoDeLucia(10L, 1L, LUNES));
+        servicioEl(11, 18).modificar(99L, pedidoDeLucia(10L, 1L, LUNES));
 
         assertEquals(Pedido.BORRADOR, pedido.getEstado());
         assertEquals(20, milanesaLunes.getStockDisponible()); // devuelve 1 y descuenta 1
@@ -189,7 +189,7 @@ class PedidoServiceTest {
     void unConfirmadoSePuedeCancelarAntesDelCierre() {
         Pedido pedido = pedidoGuardado(Pedido.CONFIRMADO, LUNES);
 
-        servicioEl(12, 18).cambiarEstado(99L, Pedido.CANCELADO);
+        servicioEl(11, 18).cambiarEstado(99L, Pedido.CANCELADO);
 
         assertEquals(Pedido.CANCELADO, pedido.getEstado());
         assertEquals(21, milanesaLunes.getStockDisponible()); // volvio la porcion
@@ -199,9 +199,9 @@ class PedidoServiceTest {
     void despuesDelCierreNoSeCancelaNiSeModifica() {
         Pedido pedido = pedidoGuardado(Pedido.CONFIRMADO, LUNES);
 
-        assertThrows(ReglaNegocioException.class, () -> servicioEl(13, 12).cambiarEstado(99L, Pedido.CANCELADO));
+        assertThrows(ReglaNegocioException.class, () -> servicioEl(12, 12).cambiarEstado(99L, Pedido.CANCELADO));
         assertThrows(ReglaNegocioException.class,
-                () -> servicioEl(13, 12).modificar(99L, pedidoDeLucia(10L, 1L, LUNES)));
+                () -> servicioEl(12, 12).modificar(99L, pedidoDeLucia(10L, 1L, LUNES)));
         assertEquals(Pedido.CONFIRMADO, pedido.getEstado());
     }
 

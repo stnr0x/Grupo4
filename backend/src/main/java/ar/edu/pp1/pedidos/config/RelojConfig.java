@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Configuration;
 
 // El "ahora" del sistema, en hora de Argentina. Se inyecta en los servicios
 // en vez de llamar a LocalDateTime.now(): asi en los tests JUnit se puede
-// usar un reloj fijo y probar el plazo del viernes a las 12.
+// usar un reloj fijo y probar el plazo del jueves a las 12.
 @Configuration
 public class RelojConfig {
 

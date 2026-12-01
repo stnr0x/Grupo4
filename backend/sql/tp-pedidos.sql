@@ -253,7 +253,7 @@ INSERT INTO notificacion (id_notificacion, id_usuario, fecha_envio, asunto, mens
 --     sus días habituales).
 --   · Pedidos: semanas 23/11 y 30/11 casi todos CONFIRMADOS (+1 CANCELADO
 --     cada una, que el consolidado NO cuenta). Semana 07/12: CONFIRMADOS y
---     BORRADOR (se pueden modificar hasta el viernes 04/12 a las 12 hs).
+--     BORRADOR (se pueden modificar hasta el jueves 03/12 a las 12 hs).
 --     La semana del 14/12 queda sin pedidos: el admin todavía la puede editar.
 -- ---------------------------------------------------------------------
 

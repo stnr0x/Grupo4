@@ -52,7 +52,7 @@ La idea es probar que **el repo solo alcanza** para levantar todo, como lo harí
   ```
   Eso ya prueba que **las 8 entidades coinciden con las tablas** (`ddl-auto=validate`).
 - [ ] **0.8 Prueba rápida**: en el navegador `http://localhost:8080/api/platos` → JSON con 12 platos.
-- [ ] **0.9 Tests**: en IntelliJ, clic derecho en `src/test/java` → *Run 'All Tests'* (o `.\mvnw.cmd test`). Esperado: **32 tests en verde** (12 de `PedidoServiceTest`, 3 de `AsistenciaServiceTest`, 5 de `MenuServiceTest`, 4 de `UsuarioServiceTest` y 8 de `PlatoServiceTest`).
+- [ ] **0.9 Tests**: en IntelliJ, clic derecho en `src/test/java` → *Run 'All Tests'* (o `.\mvnw.cmd test`). Esperado: **34 tests en verde** (12 de `PedidoServiceTest`, 4 de `AsistenciaServiceTest`, 6 de `MenuServiceTest`, 4 de `UsuarioServiceTest` y 8 de `PlatoServiceTest`).
 - [ ] **0.10 Frontend**: abrir `PP-prueba` en VS Code → clic derecho en `frontend/login.html` → **Open with Live Server** (puerto 5500).
 
 ### Errores típicos del setup
@@ -187,16 +187,16 @@ Para cada módulo: hacé la acción, mirá la request en Network, el SQL en la c
 | Acción | Pantalla / función | Request | Backend | Tabla |
 |---|---|---|---|---|
 | Ver mis días | `menu.js` → `obtenerAsistencia()` | `GET /api/asistencias?idUsuario=&desde=&hasta=` | `AsistenciaService.listar` (si la semana está vacía, repite la última guardada) | `asistencia` |
-| Guardar días | `guardarAsistencia()` | `PUT /api/asistencias` (6 filas) | `AsistenciaService.guardar` (upsert) | `asistencia` |
+| Guardar días | `guardarAsistencia()` | `PUT /api/asistencias` (5 filas) | `AsistenciaService.guardar` (upsert) | `asistencia` |
 
 **Regla: la asistencia queda guardada hasta que la cambies.** Si una semana no tiene filas, `listar` busca la última fila del empleado (`findFirstByIdUsuarioAndFechaBeforeOrderByFechaDesc`), toma esa semana como su horario habitual y la copia a las fechas pedidas, día por día. Esas filas vuelven con `id: null` porque todavía no están en la tabla: se graban recién cuando el empleado guarda. La tabla no cambia y no hace falta ninguna columna nueva.
 
 - [ ] Lucía → menú → **ya aparece "Venís: lunes, miércoles, jueves, viernes"**: su asistencia está en el script (`SELECT * FROM asistencia WHERE id_usuario = 3 ORDER BY fecha;`)
 - [ ] Un usuario **recién registrado** → menú → no tiene asistencia: la pantalla le pide que la configure y **no ve ningún menú** (el backend no le manda menús de días que no viene)
 - [ ] *Modificar* → dejar **lunes y miércoles** → *Guardar*
-- [ ] En Network, mirá el body del PUT: **6 objetos** `{ idUsuario, fecha, asiste }`. La pantalla piensa en "lunes, miércoles"; la base, en fechas. `datos.js` traduce.
+- [ ] En Network, mirá el body del PUT: **5 objetos** `{ idUsuario, fecha, asiste }`. La pantalla piensa en "lunes, miércoles"; la base, en fechas. `datos.js` traduce.
 - [ ] F5 → siguen lunes y miércoles
-- [ ] `SELECT * FROM asistencia WHERE id_usuario = 3 ORDER BY fecha;` → 6 filas nuevas
+- [ ] `SELECT * FROM asistencia WHERE id_usuario = 3 ORDER BY fecha;` → 5 filas nuevas
 - [ ] *Modificar* → agregar martes → guardar → **mismos ids** en la tabla (actualizó, no duplicó)
 - [ ] En Postman, *Semana 28/12 sin configurar*: devuelve el último patrón que guardaste con las fechas del 28/12. Ese es el "queda guardado hasta que lo cambies"
 - [ ] Desmarcar todo → "Marcá al menos un día de asistencia."
@@ -285,7 +285,7 @@ El guion completo está en el [README, sección 9](README.md#9-guion-de-la-demo-
 4. Mis pedidos → Confirmar.
 5. Laura → Consolidado de esa semana → el pedido nuevo suma a los confirmados del script.
 6. phpMyAdmin: las filas nuevas y la contraseña hasheada del usuario nuevo.
-7. Una pasada con el reloj después del viernes 12 hs: la pantalla pasa a la semana siguiente.
+7. Una pasada con el reloj después del jueves 12 hs: la pantalla pasa a la semana siguiente.
 
 Objetivo: **menos de 5 minutos**, sin buscar nada.
 
@@ -306,6 +306,6 @@ Objetivo: **menos de 5 minutos**, sin buscar nada.
 11. **¿Dónde se guarda la imagen de un plato nuevo?** En disco (`backend/imagenes/`), no en la base. En la columna `imagen` queda la URL con la que Spring la publica. El nombre lo genera el backend y se lee el archivo para verificar que sea JPG o PNG: no se confía en lo que manda el navegador.
 12. **¿Por qué hay un Service y no todo en el Controller?** El controller atiende la URL; las reglas (plazo, stock, no laborable) están en el service, y por eso se pueden testear con JUnit sin base.
 13. **¿Qué es un DTO y por qué `PedidoResponse`?** En la base son dos tablas (`pedido` + `pedido_dia`); el frontend quiere el pedido con sus días adentro. El DTO arma esa forma.
-14. **¿Cómo testeás el plazo del viernes si hoy es otro día?** El servicio usa un `Clock` inyectado; en el test se usa un reloj fijo (`Clock.fixed`).
+14. **¿Cómo testeás el plazo del jueves si hoy es otro día?** El servicio usa un `Clock` inyectado; en el test se usa un reloj fijo (`Clock.fixed`).
 15. **¿Por qué la respuesta no trae la contraseña?** `@JsonProperty(access = WRITE_ONLY)` en `Usuario`: se puede recibir, nunca se devuelve.
 16. **¿Qué pasa si dos piden el último plato?** Hoy el stock se controla en el servicio dentro de una transacción; para concurrencia real habría que bloquear la fila (lo podés mencionar como mejora).

@@ -60,7 +60,7 @@ async function cargarDatos() {
 // El viernes propone el lunes, y saltea los feriados.
 function proximoDiaHabil() {
     let fecha = sumarDias(fechaTexto(ahora()), 1);
-    while (feriados.includes(fecha) || ['sabado', 'domingo'].includes(nombreDia(fecha))) {
+    while (feriados.includes(fecha) || fecha > viernesDe(fecha)) { // despues del viernes: fin de semana
         fecha = sumarDias(fecha, 1);
     }
     return fecha;
@@ -110,7 +110,7 @@ function textoDia(fecha) {
     return `${nombresLindos[nombreDia(fecha)]} ${formatearFecha(fecha)}`;
 }
 
-// menus publicados de una semana, de lunes a sabado
+// menus publicados de una semana, de lunes a viernes
 function menusDeLaSemana(lunes) {
     return menusDia
         .filter(menu => lunesDe(menu.fecha) === lunes)

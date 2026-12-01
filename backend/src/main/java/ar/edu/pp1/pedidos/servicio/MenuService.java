@@ -65,17 +65,17 @@ public class MenuService {
     //   4. que el empleado asista ese dia (si no configuro su asistencia, no ve ninguno)
     public List<MenuDia> listarParaEmpleado(Long idUsuario) {
         LocalDate lunes = Plazos.lunesSemanaQueViene(LocalDateTime.now(reloj));
-        LocalDate sabado = lunes.plusDays(5);
+        LocalDate viernes = Plazos.viernesDe(lunes);
 
         Set<LocalDate> diasQueAsiste = new HashSet<>();
-        for (Asistencia dia : asistenciaService.listar(idUsuario, lunes, sabado)) {
+        for (Asistencia dia : asistenciaService.listar(idUsuario, lunes, viernes)) {
             if (Boolean.TRUE.equals(dia.getAsiste())) {
                 diasQueAsiste.add(dia.getFecha());
             }
         }
 
         List<MenuDia> resultado = new ArrayList<>();
-        for (MenuDia menu : menuDiaRepository.findByFechaBetweenOrderByFecha(lunes, sabado)) {
+        for (MenuDia menu : menuDiaRepository.findByFechaBetweenOrderByFecha(lunes, viernes)) {
             if (Boolean.TRUE.equals(menu.getPublicado())
                     && !diaNoLaborableRepository.existsByFecha(menu.getFecha())
                     && diasQueAsiste.contains(menu.getFecha())) {
@@ -85,20 +85,20 @@ public class MenuService {
         return resultado;
     }
 
-    // Guarda (borrador) o publica los menus de una semana, de lunes a sabado.
+    // Guarda (borrador) o publica los menus de una semana, de lunes a viernes.
     // Reglas: no se toca una semana que ya tiene pedidos ni una que paso el limite
-    // (jueves anterior a las 12 hs), y en un dia no laborable no puede haber menu.
+    // (miercoles anterior a las 12 hs), y en un dia no laborable no puede haber menu.
     @Transactional
     public List<MenuDia> guardarSemana(SemanaMenuRequest semana) {
         LocalDate lunes = Plazos.lunesDe(semana.lunes());
-        LocalDate sabado = lunes.plusDays(5);
+        LocalDate viernes = Plazos.viernesDe(lunes);
 
         if (!LocalDateTime.now(reloj).isBefore(Plazos.limitePublicacion(lunes))) {
             throw new ReglaNegocioException(
-                    "El menú de esa semana ya no se puede cambiar: el límite era el jueves anterior a las 12 hs.");
+                    "El menú de esa semana ya no se puede cambiar: el límite era el miércoles anterior a las 12 hs.");
         }
 
-        for (MenuDia menu : menuDiaRepository.findByFechaBetweenOrderByFecha(lunes, sabado)) {
+        for (MenuDia menu : menuDiaRepository.findByFechaBetweenOrderByFecha(lunes, viernes)) {
             if (pedidoDiaRepository.existsByIdMenuDia(menu.getId())) {
                 throw new ReglaNegocioException("Esta semana ya tiene pedidos: no se puede modificar.");
             }
@@ -109,8 +109,8 @@ public class MenuService {
             LocalDate fecha = dia.fecha();
             List<Long> idPlatos = dia.idPlatos() == null ? List.of() : dia.idPlatos();
 
-            if (fecha.isBefore(lunes) || fecha.isAfter(sabado)) {
-                throw new ReglaNegocioException("El día " + fecha + " no es de esa semana.");
+            if (fecha.isBefore(lunes) || fecha.isAfter(viernes)) {
+                throw new ReglaNegocioException("El día " + fecha + " no es de esa semana (de lunes a viernes).");
             }
             if (!idPlatos.isEmpty() && diaNoLaborableRepository.existsByFecha(fecha)) {
                 throw new ReglaNegocioException("El " + fecha + " es no laborable: no puede tener menú.");
@@ -159,7 +159,7 @@ public class MenuService {
         if (diasConPlatos == 0) {
             throw new ReglaNegocioException("Elegí al menos un plato para algún día.");
         }
-        return menuDiaRepository.findByFechaBetweenOrderByFecha(lunes, sabado);
+        return menuDiaRepository.findByFechaBetweenOrderByFecha(lunes, viernes);
     }
 
     private String nombreDia(LocalDate fecha) {
@@ -169,8 +169,7 @@ public class MenuService {
             case WEDNESDAY -> "miércoles";
             case THURSDAY -> "jueves";
             case FRIDAY -> "viernes";
-            case SATURDAY -> "sábado";
-            case SUNDAY -> "domingo";
+            default -> throw new IllegalArgumentException("No hay servicio el fin de semana: " + fecha);
         };
     }
 }

@@ -208,7 +208,7 @@ public class PedidoService {
         }
 
         if (!LocalDateTime.now(reloj).isBefore(Plazos.plazoDe(lunes))) {
-            throw new ReglaNegocioException("El plazo para pedir esa semana ya cerró (viernes anterior a las 12 hs).");
+            throw new ReglaNegocioException("El plazo para pedir esa semana ya cerró (jueves anterior a las 12 hs).");
         }
         return lunes;
     }

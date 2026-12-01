@@ -39,8 +39,7 @@ async function cargarDatos() {
 
 // true si el pedido ya es historial: se cancelo, o la semana ya termino
 function esHistorial(pedido) {
-    const sabado = sumarDias(lunesDe(pedido.pedidoDias[0].fechaEntrega), 5);
-    return pedido.estado === 'CANCELADO' || fechaTexto(ahora()) > sabado;
+    return pedido.estado === 'CANCELADO' || fechaTexto(ahora()) > viernesDe(pedido.pedidoDias[0].fechaEntrega);
 }
 
 // renglones del pedido: foto del plato, dia, nombre y nota
@@ -69,7 +68,7 @@ function crearBadge(pedido) {
 function crearTarjetaActual(pedido) {
     const primera = pedido.pedidoDias[0].fechaEntrega;
     const plazo = calcularPlazo(primera);
-    const sePuedeModificar = ahora() < plazo; // pendiente o confirmado, hasta el viernes 12 hs
+    const sePuedeModificar = ahora() < plazo; // pendiente o confirmado, hasta el jueves 12 hs
 
     // botones segun el estado
     let acciones = '';

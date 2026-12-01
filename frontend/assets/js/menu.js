@@ -9,7 +9,7 @@ const MAX_NOTA = 200; // el mismo limite que @Size(max = 200) del backend y VARC
 let asistencia = []; // dias de asistencia guardados, ej: ['lunes', 'miercoles']
 let pedidoEditando = null; // pedido que se esta modificando (viene de Mis pedidos)
 let pedidoRepetir = null; // pedido anterior que se quiere repetir (viene de Mis pedidos)
-let plazo = null; // viernes a las 12 hs anterior a la semana del menu
+let plazo = null; // jueves a las 12 hs anterior a la semana del menu
 let lunesPedido = null; // lunes de la semana para la que se pide
 let eligiendo = false; // true si la pantalla esta mostrando los platos para elegir
 

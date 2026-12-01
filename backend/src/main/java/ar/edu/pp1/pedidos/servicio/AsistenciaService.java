@@ -40,10 +40,10 @@ public class AsistenciaService {
             return semana; // nunca configuro nada: lista vacia, la pantalla le pide que la cargue
         }
 
-        // la semana (lunes a domingo) de esa ultima fila es su patron habitual
+        // la semana (lunes a viernes) de esa ultima fila es su patron habitual
         LocalDate lunesPatron = Plazos.lunesDe(ultima.get().getFecha());
         List<Asistencia> patron = asistenciaRepository
-                .findByIdUsuarioAndFechaBetweenOrderByFecha(idUsuario, lunesPatron, lunesPatron.plusDays(6));
+                .findByIdUsuarioAndFechaBetweenOrderByFecha(idUsuario, lunesPatron, Plazos.viernesDe(lunesPatron));
 
         // copia el patron a las fechas pedidas, dia de la semana por dia de la semana
         List<Asistencia> repetida = new ArrayList<>();
@@ -78,6 +78,9 @@ public class AsistenciaService {
         for (Asistencia dia : dias) {
             if (dia.getIdUsuario() == null || dia.getFecha() == null || dia.getAsiste() == null) {
                 throw new ReglaNegocioException("Cada día necesita idUsuario, fecha y asiste.");
+            }
+            if (dia.getFecha().isAfter(Plazos.viernesDe(dia.getFecha()))) {
+                throw new ReglaNegocioException("El " + dia.getFecha() + " es fin de semana: no hay servicio.");
             }
             if (!usuarioRepository.existsById(dia.getIdUsuario())) {
                 throw new ReglaNegocioException("No existe el usuario " + dia.getIdUsuario());

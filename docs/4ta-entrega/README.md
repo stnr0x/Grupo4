@@ -18,7 +18,7 @@ El flujo principal funciona **desde el frontend, contra el backend Spring Boot y
 | M3 · Mis menús | Menú · Administrar menús (menús y platos) · Feriados | `GET/POST /api/platos` · `DELETE /api/platos/{id}` · `GET /api/menus?idUsuario=` (empleado) · `GET /api/menus` (admin) · `GET /api/menu-platos` · `PUT /api/menus/semana` · `GET/PUT /api/dias-no-laborables` | `m3-ok` |
 | M4 · Mi pedido | Menú (registrar/modificar, con nota por día) · Mis pedidos | `POST /api/pedidos` · `PUT /api/pedidos/{id}` · `PATCH /api/pedidos/{id}/estado` · `GET /api/pedidos?idUsuario=` | `m4-ok` |
 | M5 · Admin: consolidado | Consolidado | `GET /api/consolidado?fecha=` · `GET /api/pedidos` · `GET /api/usuarios` | `m5-ok` |
-| Destacado · Regla de negocio con JUnit | — | `PedidoServiceTest` (12) · `AsistenciaServiceTest` (3) · `MenuServiceTest` (5) · `UsuarioServiceTest` (4) · `PlatoServiceTest` (8) | `regla-ok` |
+| Destacado · Regla de negocio con JUnit | — | `PedidoServiceTest` (12) · `AsistenciaServiceTest` (4) · `MenuServiceTest` (6) · `UsuarioServiceTest` (4) · `PlatoServiceTest` (8) | `regla-ok` |
 
 **Nivel alcanzado: DESTACADO** — M1 + M2 + M3 + M4 + M5 + una regla de negocio con test JUnit (M6 Seguridad completa no se hizo). Tag final: `v4-entrega`. Correcciones de la devolución: `v4-correcciones`.
 
@@ -83,7 +83,7 @@ Base: `http://localhost:8080/api`. Los errores vuelven como `{ "mensaje": "…" 
 | M3 | GET | `/menus?idUsuario=` | **Empleado**: solo lo que puede pedir (semana que se pide, publicados, sin feriados, días que asiste). Lo filtra `MenuService` | 200 |
 | M3 | GET | `/menus` · `/menus?fecha=` · `/menus?desde=&hasta=` | **Admin**: todos, también los borradores | 200 |
 | M3 | GET | `/menu-platos?idMenuDia=` | Opciones de un menú con su stock | 200 |
-| M3 | PUT | `/menus/semana` | Admin: arma y publica la semana (hasta el jueves anterior a las 12 hs) | 200 · 400 |
+| M3 | PUT | `/menus/semana` | Admin: arma y publica la semana (hasta el miércoles anterior a las 12 hs) | 200 · 400 |
 | M3 | GET | `/dias-no-laborables` | Feriados | 200 |
 | M3 | PUT | `/dias-no-laborables` | Admin: reemplaza la lista de feriados | 200 · 400 |
 | M4 | GET | `/pedidos?idUsuario=` · `/pedidos` · `/pedidos/{id}` | Mis pedidos / todos (admin) / uno | 200 · 404 |
@@ -137,7 +137,7 @@ El login y el registro ya están en `/api/auth/login` y `/api/auth/registro`, co
 | `menuDia.stockTotal` | no es columna | se sacó; es `SUM(stock_disponible)` de `menu_plato` |
 | `plato` sin `categoria` | `categoria NOT NULL` | la pantalla Menú muestra la categoría |
 | `feriados.json` = lista de strings | `{ id, fecha, motivo }` | `obtenerFeriados()` hace `.map(d => d.fecha)` |
-| asistencia como nombres de día (`['lunes', …]`) en sessionStorage | una fila por **fecha** con `asiste` | `datos.js` traduce: lee/escribe las 6 fechas de la semana que se pide |
+| asistencia como nombres de día (`['lunes', …]`) en sessionStorage | una fila por **fecha** con `asiste` | `datos.js` traduce: lee/escribe las 5 fechas de la semana que se pide |
 | la contraseña se comparaba en el navegador | — | la compara el backend con BCrypt (login y cambio de contraseña) |
 | `menu.js` filtraba los menús publicados | — | los filtra `MenuService.listarParaEmpleado` (`GET /api/menus?idUsuario=`) |
 
@@ -149,8 +149,9 @@ El login y el registro ya están en `/api/auth/login` y `/api/auth/registro`, co
 |---|---|---|
 | No se pide en un día no laborable | `PedidoService.validarDias` | 400 |
 | Solo menús publicados, el plato tiene que estar en ese menú y con stock | `PedidoService.validarDias` | 400 |
-| Cierre de pedidos: viernes anterior a las 12 hs | `Plazos.plazoDe` + `PedidoService` | 400 |
-| El menú se publica o cambia hasta un día antes del cierre (jueves 12 hs) | `Plazos.limitePublicacion` + `MenuService.guardarSemana` | 400 |
+| Servicio de lunes a viernes: no se guarda menú ni asistencia de un fin de semana | `MenuService`, `AsistenciaService` | 400 |
+| Cierre de pedidos: jueves anterior a las 12 hs (un día antes del último día hábil) | `Plazos.plazoDe` + `PedidoService` | 400 |
+| El menú se publica o cambia hasta un día antes del cierre (miércoles 12 hs) | `Plazos.limitePublicacion` + `MenuService.guardarSemana` | 400 |
 | Antes del cierre, un pedido confirmado se puede modificar (vuelve a `BORRADOR`) o cancelar; uno de una semana cerrada no se puede mover a otra | `PedidoService.modificar/cambiarEstado` | 400 |
 | La foto de perfil tiene que ser JPG o PNG; se guarda en disco como `perfil-{id}.png` (la tabla no tiene columna) | `AlmacenImagenes.guardarPerfil` | 400 |
 | Un solo pedido activo por empleado y semana | `PedidoService.crear` | 400 |
@@ -176,12 +177,12 @@ El consolidado **no se guarda**: `PedidoDiaRepository.consolidadoDeFecha` es el 
 
 - pedido válido → queda `BORRADOR` y descuenta stock
 - día no laborable, menú sin publicar, plato fuera del menú, sin stock → `ReglaNegocioException`
-- viernes 11:00 todavía se puede; viernes 12:00 el plazo está cerrado
+- jueves 11:00 todavía se puede; jueves 12:00 el plazo está cerrado
 - un confirmado se puede modificar (vuelve a borrador) y cancelar antes del cierre; después no; y un pedido de una semana cerrada no se mueve a otra
 
-`AsistenciaServiceTest` (3 tests) prueba que la asistencia queda guardada: una semana sin configurar repite la última, una semana configurada se respeta tal cual, y sin nada guardado devuelve vacío.
+`AsistenciaServiceTest` (4 tests) prueba que la asistencia queda guardada: una semana sin configurar repite la última, una semana configurada se respeta tal cual, y sin nada guardado devuelve vacío.
 
-`MenuServiceTest` (5 tests): al empleado solo le llegan los menús publicados, no feriados y de los días que viene; sin asistencia no ve ninguno; el viernes a las 12 hs pasa a la semana siguiente; y el menú se puede publicar hasta el jueves 11:59 y no desde las 12:00.
+`MenuServiceTest` (6 tests): al empleado solo le llegan los menús publicados, no feriados y de los días que viene; sin asistencia no ve ninguno; el jueves a las 12 hs pasa a la semana siguiente; y el menú se puede publicar hasta el miércoles 11:59 y no desde las 12:00; y un sábado no puede tener menú.
 
 `UsuarioServiceTest` (4 tests): el registro guarda el hash y no el texto; el login entra con la contraseña correcta y da 401 con una incorrecta. La foto de perfil se guarda cuadrada y un archivo falso da 400.
 
@@ -199,7 +200,7 @@ Flujo completo probado: Laura publica la semana del 16/11 (el 20/11 aparece como
 
 ## 9. Guion de la demo (Exposición Final, martes 01/12)
 
-Ese día la pantalla del empleado muestra la **semana del 07/12** (los pedidos cierran el viernes 04/12 a las 12 hs). El 08/12 es feriado y no aparece.
+Ese día la pantalla del empleado muestra la **semana del 07/12** (los pedidos cierran el jueves 03/12 a las 12 hs). El 08/12 es feriado y no aparece.
 
 1. Correr el script y levantar el backend (con `DB_PASSWORD`).
 2. **Registro en vivo** de un empleado nuevo → entra solo → la pantalla Menú le pide la asistencia (todavía no ve menús).
@@ -207,7 +208,7 @@ Ese día la pantalla del empleado muestra la **semana del 07/12** (los pedidos c
 4. Elige un plato por día → guarda (`BORRADOR`) → Mis pedidos → **confirma**.
 5. Entra Laura (admin) → Consolidado → semana del 07/12, "Toda la semana" → *Generar*: el pedido nuevo suma a los confirmados y avisa que es provisorio hasta el cierre (los borradores y cancelados no cuentan). Con la semana del 30/11 se muestran el consolidado diario y los PDF.
 6. phpMyAdmin → `SELECT correo, contrasena FROM usuario` → la contraseña del usuario nuevo está hasheada (`$2a$10$…`).
-7. Si se ensaya después del viernes 04/12 a las 12 hs, la pantalla pasa a la semana del 14/12, que también está publicada en el script.
+7. Si se ensaya después del jueves 03/12 a las 12 hs, la pantalla pasa a la semana del 14/12, que también está publicada en el script.
 
 ---
 
@@ -242,8 +243,8 @@ Todo el código generado se revisó, se corrió y se probó contra la base (pant
 
 | Tema | Qué se hizo |
 |---|---|
-| Cierre y estados | Los pedidos cierran el viernes a las 12 hs. Antes, un confirmado se puede modificar (vuelve a borrador) o cancelar; al cierre los borradores se confirman solos |
-| Administrar menús | Se listan solo la semana anterior, la que se está pidiendo y las próximas. Todos los platos vienen disponibles y se marcan los que NO, una lista por semana que hereda la semana siguiente. Límite para publicar: jueves 12 hs, con aviso a la administradora |
+| Cierre y estados | Servicio de lunes a viernes. Los pedidos cierran el jueves anterior a las 12 hs. Antes, un confirmado se puede modificar (vuelve a borrador) o cancelar; al cierre los borradores se confirman solos |
+| Administrar menús | Se listan solo la semana anterior, la que se está pidiendo y las próximas. Todos los platos vienen disponibles y se marcan los que NO, una lista por semana que hereda la semana siguiente. Límite para publicar: miércoles 12 hs, con aviso a la administradora |
 | Mis pedidos | Pedido actual arriba e historial plegado y apagado, con la foto de cada plato y "Repetir pedido" |
 | Recordatorio | Cartel para el empleado que no pidió, destacado en las últimas 24 hs. Se calcula: no se guarda en la base |
 | Consolidado | Semanal o diario (propone el próximo día hábil), cantidades por plato y día, grilla empleado × día y PDF como planilla, con renglones en blanco para pedidos fuera de término |

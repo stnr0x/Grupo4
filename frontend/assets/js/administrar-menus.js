@@ -9,7 +9,6 @@ let semanaEditando = ''; // lunes de la semana que se esta editando, ej: '2026-1
 let noDisponibles = new Set(); // platos que NO se ofrecen esa semana (ids)
 
 let idAdmin = null; // usuario que crea los menus (el que inicio sesion)
-const diasSemana = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
 
 // selecciona los elementos que ya existen en el html
 const cajaEstado = document.querySelector('#estado-admin');
@@ -96,7 +95,7 @@ function tienePedidos(lunes) {
     ) !== undefined;
 }
 
-// true si ya paso el limite para publicar o cambiar ese menu (jueves 12 hs)
+// true si ya paso el limite para publicar o cambiar ese menu (miercoles 12 hs)
 function limiteVencido(lunes) {
     return ahora() >= calcularLimiteMenu(lunes);
 }
@@ -106,16 +105,14 @@ function estaBloqueada(lunes) {
     return tienePedidos(lunes) || limiteVencido(lunes);
 }
 
-// fechas con servicio de una semana: de lunes a viernes (y el sabado si ya tenia menu), sin feriados
+// fechas con servicio de una semana: de lunes a viernes, sin feriados
 function fechasConServicio(lunes) {
     const fechas = [];
-    for (let i = 0; i < diasSemana.length; i++) {
+    for (let i = 0; i < DIAS_SERVICIO; i++) {
         const fecha = sumarDias(lunes, i);
-        const esSabado = i === 5;
-        if (feriados.includes(fecha) || (esSabado && !menusDia.some(menu => menu.fecha === fecha))) {
-            continue;
+        if (!feriados.includes(fecha)) {
+            fechas.push(fecha);
         }
-        fechas.push(fecha);
     }
     return fechas;
 }
@@ -242,7 +239,7 @@ function renderEditor() {
     // dias con servicio (y los feriados de la semana)
     const nombres = fechasConServicio(semanaEditando).map(fecha => `${nombresLindos[nombreDia(fecha)]} ${formatearFecha(fecha)}`);
     let textoDias = 'Vale para: ' + nombres.join(' · ');
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < DIAS_SERVICIO; i++) {
         const fecha = sumarDias(semanaEditando, i);
         if (feriados.includes(fecha)) {
             textoDias = textoDias + ` (${nombresLindos[nombreDia(fecha)]} ${formatearFecha(fecha)}: feriado, sin servicio)`;
@@ -301,7 +298,7 @@ async function guardarSemana(publicar) {
         return;
     }
     const dias = [];
-    for (let i = 0; i < diasSemana.length; i++) {
+    for (let i = 0; i < DIAS_SERVICIO; i++) {
         const fecha = sumarDias(semanaEditando, i);
         dias.push({ fecha: fecha, idPlatos: conServicio.includes(fecha) ? disponibles : [] });
     }

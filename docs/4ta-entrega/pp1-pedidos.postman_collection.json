@@ -859,7 +859,7 @@
             "method": "GET",
             "header": [],
             "url": "{{base}}/menus?idUsuario=3",
-            "description": "MenuService.listarParaEmpleado: solo la semana que se pide (la que viene, o la siguiente si ya pasó el viernes 12 hs), solo menús publicados, sin días no laborables y solo los días que Lucía asiste. Los borradores no salen del backend. El resultado depende de la fecha en que se corra."
+            "description": "MenuService.listarParaEmpleado: solo la semana que se pide (la que viene, o la siguiente si ya pasó el jueves 12 hs), solo menús publicados, sin días no laborables y solo los días que Lucía asiste. Los borradores no salen del backend. El resultado depende de la fecha en que se corra."
           },
           "event": [
             {
@@ -945,7 +945,7 @@
             "description": "Crea un menu_dia por día con platos y un menu_plato por plato (stock inicial 20). El sábado sin platos no crea menú.\nVerificar: SELECT * FROM menu_dia WHERE fecha >= '2026-12-21'; y SELECT * FROM menu_plato WHERE id_menu_dia IN (...);",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"lunes\": \"2026-12-21\",\n  \"publicar\": true,\n  \"idUsuarioCreador\": 1,\n  \"dias\": [\n    {\n      \"fecha\": \"2026-12-21\",\n      \"idPlatos\": [\n        1,\n        2,\n        3\n      ]\n    },\n    {\n      \"fecha\": \"2026-12-22\",\n      \"idPlatos\": [\n        4,\n        5,\n        6\n      ]\n    },\n    {\n      \"fecha\": \"2026-12-23\",\n      \"idPlatos\": [\n        1,\n        6,\n        3\n      ]\n    },\n    {\n      \"fecha\": \"2026-12-24\",\n      \"idPlatos\": [\n        5,\n        2,\n        4\n      ]\n    },\n    {\n      \"fecha\": \"2026-12-25\",\n      \"idPlatos\": [\n        1,\n        4\n      ]\n    },\n    {\n      \"fecha\": \"2026-12-26\",\n      \"idPlatos\": []\n    }\n  ]\n}",
+              "raw": "{\n  \"lunes\": \"2026-12-21\",\n  \"publicar\": true,\n  \"idUsuarioCreador\": 1,\n  \"dias\": [\n    {\n      \"fecha\": \"2026-12-21\",\n      \"idPlatos\": [\n        1,\n        2,\n        3\n      ]\n    },\n    {\n      \"fecha\": \"2026-12-22\",\n      \"idPlatos\": [\n        4,\n        5,\n        6\n      ]\n    },\n    {\n      \"fecha\": \"2026-12-23\",\n      \"idPlatos\": [\n        1,\n        6,\n        3\n      ]\n    },\n    {\n      \"fecha\": \"2026-12-24\",\n      \"idPlatos\": [\n        5,\n        2,\n        4\n      ]\n    },\n    {\n      \"fecha\": \"2026-12-25\",\n      \"idPlatos\": [\n        1,\n        4\n      ]\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -973,7 +973,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{base}}/menus?desde=2026-12-21&hasta=2026-12-26",
+            "url": "{{base}}/menus?desde=2026-12-21&hasta=2026-12-25",
             "description": ""
           },
           "event": [
@@ -1020,7 +1020,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{base}}/asistencias?idUsuario=3&desde=2026-10-26&hasta=2026-10-31",
+            "url": "{{base}}/asistencias?idUsuario=3&desde=2026-10-26&hasta=2026-10-30",
             "description": "Una fila por fecha (tabla asistencia). Lucía NO viene el martes 27/10: asiste = false. Por eso Asistencia es una tabla y no un campo del usuario."
           },
           "event": [
@@ -1050,7 +1050,7 @@
             "description": "AsistenciaService.guardar: si ya hay fila para (usuario, fecha) la actualiza; si no, la crea (respeta el UNIQUE).",
             "body": {
               "mode": "raw",
-              "raw": "[\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-21\",\n    \"asiste\": true\n  },\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-22\",\n    \"asiste\": false\n  },\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-23\",\n    \"asiste\": true\n  },\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-24\",\n    \"asiste\": false\n  },\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-25\",\n    \"asiste\": false\n  },\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-26\",\n    \"asiste\": false\n  }\n]",
+              "raw": "[\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-21\",\n    \"asiste\": true\n  },\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-22\",\n    \"asiste\": false\n  },\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-23\",\n    \"asiste\": true\n  },\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-24\",\n    \"asiste\": false\n  },\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-25\",\n    \"asiste\": false\n  }\n]",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1065,7 +1065,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Responde 200', () => pm.response.to.have.status(200));",
-                  "pm.test('6 filas', () => pm.expect(pm.response.json().length).to.eql(6));",
+                  "pm.test('5 filas (lunes a viernes)', () => pm.expect(pm.response.json().length).to.eql(5));",
                   "pm.collectionVariables.set('idAsistenciaMartes', pm.response.json()[1].id);"
                 ]
               }
@@ -1182,7 +1182,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{base}}/asistencias?idUsuario=3&desde=2026-12-21&hasta=2026-12-26",
+            "url": "{{base}}/asistencias?idUsuario=3&desde=2026-12-21&hasta=2026-12-25",
             "description": ""
           },
           "event": [
@@ -1203,7 +1203,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{base}}/asistencias?idUsuario=3&desde=2026-12-28&hasta=2027-01-02",
+            "url": "{{base}}/asistencias?idUsuario=3&desde=2026-12-28&hasta=2027-01-01",
             "description": "AsistenciaService.listar: Lucía no guardó nada para la semana del 28/12, así que se repite su última semana guardada (21/12: lunes, martes y miércoles) con las fechas nuevas. Vienen con id = null porque todavía no están en la tabla; se graban cuando ella guarda. SQL: SELECT * FROM asistencia WHERE id_usuario = 3 AND fecha >= '2026-12-28'; → 0 filas."
           },
           "event": [
@@ -1436,7 +1436,7 @@
               }
             ],
             "url": "{{base}}/pedidos",
-            "description": "El plazo de esa semana cerró el viernes 23/10 a las 12 (Plazos.plazoDe).",
+            "description": "El plazo de esa semana cerró el jueves 22/10 a las 12 (Plazos.plazoDe).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"idUsuario\": 2,\n  \"pedidoDias\": [\n    {\n      \"idMenuDia\": 4,\n      \"idPlato\": 5,\n      \"fechaEntrega\": \"2026-10-29\"\n    }\n  ]\n}",
@@ -1703,7 +1703,7 @@
               }
             ],
             "url": "{{base}}/pedidos/{{idPedido}}",
-            "description": "PedidoService.modificar: antes del cierre (viernes 12 hs) también se puede modificar un CONFIRMADO; vuelve a BORRADOR.",
+            "description": "PedidoService.modificar: antes del cierre (jueves 12 hs) también se puede modificar un CONFIRMADO; vuelve a BORRADOR.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"idUsuario\": 3,\n  \"pedidoDias\": [\n    { \"idMenuDia\": {{menuLunes}}, \"idPlato\": 2, \"fechaEntrega\": \"2026-12-21\" },\n    { \"idMenuDia\": {{menuMartes}}, \"idPlato\": 4, \"fechaEntrega\": \"2026-12-22\", \"comentario\": \"Porción chica\" }\n  ]\n}",

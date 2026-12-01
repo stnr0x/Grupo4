@@ -3,9 +3,7 @@
 **Grupo**: [Grupo 4]  
 **Proyecto**: [Sistema de pedidos de almuerzo]  
 **Integrantes**:
-- [Zanutigh Federico]
 - [Nuñez Giancarlo]
-- [Villareal Matias]
 
 ---
 

@@ -252,6 +252,26 @@ async function actualizarUsuario(usuario) {
     return pedirApi(`/usuarios/${usuario.id}`, 'PUT', usuario);
 }
 
+// POST /api/usuarios/{id}/foto (multipart) -> guarda la foto de perfil en el disco del backend
+async function guardarFoto(idUsuario, archivo) {
+    const formulario = new FormData();
+    formulario.append('foto', archivo);
+    return pedirApi(`/usuarios/${idUsuario}/foto`, 'POST', formulario);
+}
+
+// DELETE /api/usuarios/{id}/foto
+async function borrarFoto(idUsuario) {
+    return pedirApi(`/usuarios/${idUsuario}/foto`, 'DELETE');
+}
+
+// html del avatar: las iniciales, y encima la foto si el usuario subio una.
+// El ?v= evita que el navegador muestre una foto vieja guardada en su cache.
+function crearAvatar(usuario) {
+    const iniciales = (usuario.nombre[0] + usuario.apellido[0]).toUpperCase();
+    const url = `${API.replace('/api', '/imagenes')}/perfil-${usuario.id}.png?v=${Date.now()}`;
+    return `<span class="avatar">${escaparHtml(iniciales)}<img src="${url}" alt="" onerror="this.remove()"></span>`;
+}
+
 // PUT /api/usuarios/{id}/contrasena -> el backend verifica la actual
 async function cambiarContrasena(idUsuario, actual, nueva) {
     return pedirApi(`/usuarios/${idUsuario}/contrasena`, 'PUT', { actual: actual, nueva: nueva });
@@ -375,6 +395,51 @@ function buscarPedidoDeLaSemana(pedidos, lunes, idUsuario) {
         pedido.estado !== 'CANCELADO' &&
         textoSemana(pedido.pedidoDias[0].fechaEntrega) === semana
     );
+}
+
+// ---------- recordatorio del empleado ----------
+
+// cartel debajo de la navbar que le recuerda hasta cuando puede pedir.
+// No se guarda nada en la base: se calcula con sus pedidos y el plazo.
+async function mostrarRecordatorio(idUsuario) {
+    const navbar = document.querySelector('#navbar');
+    let cartel = document.querySelector('#recordatorio');
+    if (cartel === null) {
+        cartel = document.createElement('div');
+        cartel.id = 'recordatorio';
+        navbar.insertAdjacentElement('afterend', cartel);
+    }
+
+    try {
+        const pedidos = await obtenerPedidos(idUsuario);
+        const lunes = lunesSemanaQueViene(); // la semana que se esta pidiendo
+        const plazo = calcularPlazo(lunes);
+        const faltanHoras = (plazo - ahora()) / (1000 * 60 * 60);
+        const urgente = faltanHoras <= 24;
+        let html = '';
+
+        // ya cerro la semana que empieza el lunes y no hizo el pedido
+        const proximoLunes = sumarDias(lunesDe(fechaTexto(ahora())), 7);
+        if (proximoLunes !== lunes && buscarPedidoDeLaSemana(pedidos, proximoLunes, idUsuario) === undefined) {
+            html = html + `<p class="recordatorio cerrado">Los pedidos de la semana del ${textoSemana(proximoLunes)} ya cerraron y no hiciste el tuyo. Si lo necesitás, comunicate con la administradora.</p>`;
+        }
+
+        const pedido = buscarPedidoDeLaSemana(pedidos, lunes, idUsuario);
+        const clase = urgente ? 'recordatorio urgente' : 'recordatorio';
+        if (pedido === undefined) {
+            const dias = await obtenerAsistencia(idUsuario);
+            const menus = await obtenerMenusEmpleado(idUsuario);
+            if (dias.length === 0 || menus.length > 0) { // si no hay menu publicado, no hay nada para pedir
+                html = html + `<p class="${clase}">${urgente ? '¡Últimas horas! ' : ''}Todavía no hiciste tu pedido para la semana del ${textoSemana(lunes)}. Los pedidos cierran el ${textoPlazo(plazo)}. <a href="menu.html">Hacer mi pedido</a></p>`;
+            }
+        } else if (pedido.estado === 'BORRADOR') {
+            html = html + `<p class="${clase}">Tu pedido de la semana del ${textoSemana(lunes)} está pendiente. Podés cambiarlo hasta el ${textoPlazo(plazo)}; después se confirma solo. <a href="mis-pedidos.html">Ver mi pedido</a></p>`;
+        }
+        cartel.innerHTML = html;
+    } catch (error) {
+        console.error('No se pudo armar el recordatorio:', error); // la pantalla sigue andando sin el cartel
+        cartel.innerHTML = '';
+    }
 }
 
 // ---------- consolidado (M5) ----------

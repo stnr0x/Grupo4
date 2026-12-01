@@ -231,7 +231,9 @@ function renderEditor() {
     } else if (bloqueada) {
         estado = `El límite para cambiar este menú era el ${textoPlazo(calcularLimiteMenu(semanaEditando))}.`;
     } else if (existe && estaPublicada(semanaEditando)) {
-        estado = 'Publicado: los empleados ya lo ven.';
+        estado = semanaEditando === lunesSemanaQueViene()
+            ? 'Publicado: los empleados ya lo ven.'
+            : 'Publicado: los empleados lo ven cuando les toque pedir esa semana.';
     } else if (existe) {
         estado = 'Borrador: los empleados todavía no lo ven.';
     }
@@ -321,7 +323,7 @@ async function guardarSemana(publicar) {
     }
 
     if (publicar) {
-        mostrarExito(`Menú de la semana del ${textoSemana(semanaEditando)} publicado: los empleados ya pueden verlo cuando les toque pedir esa semana.`);
+        mostrarExito(`Menú de la semana del ${textoSemana(semanaEditando)} publicado.`);
     } else {
         mostrarExito('Borrador guardado. Los empleados todavía no lo ven.');
     }

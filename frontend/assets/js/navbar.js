@@ -55,6 +55,7 @@ function dibujarNavbar(usuario) {
             </nav>
 
             <div class="navbar-user">
+                <span id="avatar-navbar">${crearAvatar(usuario)}</span>
                 <span class="user-name">${nombre}</span>
                 <a href="login.html" class="btn-logout">Cerrar sesión</a>
             </div>

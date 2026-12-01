@@ -256,6 +256,17 @@ footer {
     }
 }
 
+/* semana anterior: ya cerro, se ve mas apagada (igual que el historial de Mis pedidos) */
+.semana-item.pasada {
+    opacity: 0.55;
+    background-color: #F1ECE4;
+}
+
+.semana-item.pasada:hover,
+.semana-item.pasada.activa {
+    opacity: 0.85;
+}
+
 /* semana que se esta editando */
 .semana-item.activa {
     border-color: #6B4423;

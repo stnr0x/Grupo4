@@ -46,7 +46,7 @@ form.addEventListener('submit', async function (evento) {
         return; // corta aca si algun campo fallo
     }
 
-    // el backend verifica el email y la contraseña (CU002): POST /api/usuarios/login
+    // el backend verifica el email y la contraseña (CU002): POST /api/auth/login
     let usuario;
     try {
         usuario = await login(email, password); // esta en datos.js

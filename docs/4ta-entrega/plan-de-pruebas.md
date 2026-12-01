@@ -178,7 +178,7 @@ Para cada módulo: hacé la acción, mirá la request en Network, el SQL en la c
 - [ ] Laura → *Crear menú de una semana nueva* → semana del **21/12**
 - [ ] Trae marcados los **no disponibles** de la última semana → cambiar alguno → **Publicar** → F5 → la semana dice "Publicado"
 - [ ] phpMyAdmin: `SELECT * FROM menu_dia ORDER BY fecha DESC;` y `SELECT * FROM menu_plato ORDER BY id_menu_plato DESC;` → stock 20
-- [ ] La lista muestra solo **Anterior, En curso y Próximas**; las que tienen pedidos dicen **"Ver"**
+- [ ] La lista muestra solo **Próximas, En curso y Anterior** (la anterior abajo y más apagada); las que tienen pedidos dicen **"Ver"**
 - [ ] Feriados: tildar el 28/10 → *Guardar* → error "ya hay pedidos para ese día"
 - [ ] Feriados: tildar un día sin pedidos (ej. 10/12) → guardar → F5 → sigue → `SELECT * FROM dia_no_laborable;` (motivo "Feriado"). Destildarlo y guardar para dejarlo como estaba.
 

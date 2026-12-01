@@ -146,13 +146,13 @@ function renderAviso() {
 }
 
 // arma la fila de una semana
-function crearFilaSemana(lunes, etiqueta) {
+function crearFilaSemana(lunes, etiqueta, claseExtra = '') {
     const publicada = estaPublicada(lunes);
     let estado = publicada ? 'Publicado' : 'Borrador';
     if (!publicada && limiteVencido(lunes)) {
         estado = 'No publicado'; // vencio el limite: ya no se puede publicar
     }
-    let clase = 'semana-item';
+    let clase = `semana-item ${claseExtra}`;
     if (lunes === semanaEditando) {
         clase = clase + ' activa'; // la que se esta viendo
     }
@@ -163,7 +163,7 @@ function crearFilaSemana(lunes, etiqueta) {
     </article>`;
 }
 
-// lista de semanas: la anterior, la que se esta pidiendo y las proximas.
+// lista de semanas: las proximas, la que se esta pidiendo y la anterior.
 // Las mas viejas no se muestran: ya no se puede hacer nada con ellas.
 function renderSemanas() {
     const enCurso = lunesSemanaQueViene();
@@ -171,16 +171,17 @@ function renderSemanas() {
     const existentes = semanasExistentes();
     let html = '';
 
-    if (existentes.includes(anterior)) {
-        html = html + crearFilaSemana(anterior, 'Anterior · pedidos cerrados');
+    // de la mas nueva a la mas vieja: proximas, en curso y anterior
+    for (const lunes of [...existentes].reverse()) {
+        if (lunes > enCurso) {
+            html = html + crearFilaSemana(lunes, 'Próxima');
+        }
     }
     if (existentes.includes(enCurso)) {
         html = html + crearFilaSemana(enCurso, 'En curso · se está pidiendo');
     }
-    for (const lunes of existentes) {
-        if (lunes > enCurso) {
-            html = html + crearFilaSemana(lunes, 'Próxima');
-        }
+    if (existentes.includes(anterior)) {
+        html = html + crearFilaSemana(anterior, 'Anterior · pedidos cerrados', 'pasada'); // mas apagada
     }
 
     if (html === '') {

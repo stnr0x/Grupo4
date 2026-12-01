@@ -6,10 +6,9 @@ let feriados = [];
 let pedidos = [];
 
 let semanaEditando = ''; // lunes de la semana que se esta editando, ej: '2026-10-26'
-let borrador = {}; // platos tildados en cada dia: { '2026-10-26': [1, 3], ... }
+let noDisponibles = new Set(); // platos que NO se ofrecen esa semana (ids)
 
 let idAdmin = null; // usuario que crea los menus (el que inicio sesion)
-const diasSemana = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
 
 // selecciona los elementos que ya existen en el html
 const cajaEstado = document.querySelector('#estado-admin');
@@ -70,6 +69,18 @@ function menusDeLaSemana(lunes) {
     return menusDia.filter(menu => lunesDe(menu.fecha) === lunes);
 }
 
+// ids de los platos que se ofrecen en una semana (sin repetir)
+function platosDeLaSemana(lunes) {
+    const idsMenus = menusDeLaSemana(lunes).map(menu => menu.id);
+    const ids = new Set();
+    for (const mp of menuPlatos) {
+        if (idsMenus.includes(mp.idMenuDia)) {
+            ids.add(mp.idPlato);
+        }
+    }
+    return ids;
+}
+
 // true si todos los menus de la semana estan publicados
 function estaPublicada(lunes) {
     const menus = menusDeLaSemana(lunes);
@@ -84,45 +95,117 @@ function tienePedidos(lunes) {
     ) !== undefined;
 }
 
-// ---------- dibujar ----------
-
-// lista de semanas con su estado (la mas nueva primero)
-function renderSemanas() {
-    const semanas = semanasExistentes();
-
-    if (semanas.length === 0) {
-        listaSemanas.innerHTML = '<p class="mensaje vacio">Todavía no hay menús cargados. Creá el de una semana nueva.</p>'; // estado vacio
-        return;
-    }
-
-    let html = '';
-    for (let i = semanas.length - 1; i >= 0; i--) {
-        const lunes = semanas[i];
-        const publicada = estaPublicada(lunes);
-        let clase = 'semana-item';
-        if (lunes === semanaEditando) {
-            clase = clase + ' activa'; // la que se esta editando
-        }
-        html = html + `<article class="${clase}">
-            <span class="fecha">Semana del ${textoSemana(lunes)}</span>
-            <span class="estado ${publicada ? 'estado-publicado' : 'estado-borrador'}">${publicada ? 'Publicado' : 'Borrador'}</span>
-            <button type="button" class="btn-editar" data-semana="${lunes}">${tienePedidos(lunes) ? 'Ver' : 'Editar'}</button>
-        </article>`;
-    }
-    listaSemanas.innerHTML = html;
+// true si ya paso el limite para publicar o cambiar ese menu (miercoles 12 hs)
+function limiteVencido(lunes) {
+    return ahora() >= calcularLimiteMenu(lunes);
 }
 
-// abre el editor con los platos que ya tiene esa semana
+// true si la semana es de solo lectura
+function estaBloqueada(lunes) {
+    return tienePedidos(lunes) || limiteVencido(lunes);
+}
+
+// fechas con servicio de una semana: de lunes a viernes, sin feriados
+function fechasConServicio(lunes) {
+    const fechas = [];
+    for (let i = 0; i < DIAS_SERVICIO; i++) {
+        const fecha = sumarDias(lunes, i);
+        if (!feriados.includes(fecha)) {
+            fechas.push(fecha);
+        }
+    }
+    return fechas;
+}
+
+// platos agrupados por categoria: { 'clásico': [..], 'liviano': [..] } (ya vienen alfabeticos)
+function platosPorCategoria() {
+    const grupos = {};
+    for (const plato of platos) {
+        if (grupos[plato.categoria] === undefined) {
+            grupos[plato.categoria] = [];
+        }
+        grupos[plato.categoria].push(plato);
+    }
+    return grupos;
+}
+
+// ---------- dibujar ----------
+
+// aviso para el admin: el menu de la semana que se esta pidiendo no esta publicado
+function renderAviso() {
+    const lunes = lunesSemanaQueViene();
+    let html = '';
+    if (!estaPublicada(lunes)) {
+        if (limiteVencido(lunes)) {
+            html = `<p class="aviso-menu vencido">El menú de la semana del ${textoSemana(lunes)} no se publicó a tiempo: esa semana no hay servicio.</p>`;
+        } else {
+            html = `<p class="aviso-menu">El menú de la semana del ${textoSemana(lunes)} todavía no está publicado. Tenés hasta el ${textoPlazo(calcularLimiteMenu(lunes))}, un día antes de que cierren los pedidos.</p>`;
+        }
+    }
+    document.querySelector('#aviso-menu').innerHTML = html;
+}
+
+// arma la fila de una semana
+function crearFilaSemana(lunes, etiqueta) {
+    const publicada = estaPublicada(lunes);
+    let estado = publicada ? 'Publicado' : 'Borrador';
+    if (!publicada && limiteVencido(lunes)) {
+        estado = 'No publicado'; // vencio el limite: ya no se puede publicar
+    }
+    let clase = 'semana-item';
+    if (lunes === semanaEditando) {
+        clase = clase + ' activa'; // la que se esta viendo
+    }
+    return `<article class="${clase}">
+        <span class="fecha"><small class="etiqueta-semana">${etiqueta}</small>Semana del ${textoSemana(lunes)}</span>
+        <span class="estado ${publicada ? 'estado-publicado' : 'estado-borrador'}">${estado}</span>
+        <button type="button" class="btn-editar" data-semana="${lunes}">${estaBloqueada(lunes) ? 'Ver' : 'Editar'}</button>
+    </article>`;
+}
+
+// lista de semanas: la anterior, la que se esta pidiendo y las proximas.
+// Las mas viejas no se muestran: ya no se puede hacer nada con ellas.
+function renderSemanas() {
+    const enCurso = lunesSemanaQueViene();
+    const anterior = sumarDias(enCurso, -7);
+    const existentes = semanasExistentes();
+    let html = '';
+
+    if (existentes.includes(anterior)) {
+        html = html + crearFilaSemana(anterior, 'Anterior · pedidos cerrados');
+    }
+    if (existentes.includes(enCurso)) {
+        html = html + crearFilaSemana(enCurso, 'En curso · se está pidiendo');
+    }
+    for (const lunes of existentes) {
+        if (lunes > enCurso) {
+            html = html + crearFilaSemana(lunes, 'Próxima');
+        }
+    }
+
+    if (html === '') {
+        html = '<p class="mensaje vacio">No hay menús para mostrar. Creá el de una semana nueva.</p>'; // estado vacio
+    }
+    listaSemanas.innerHTML = html;
+    renderAviso();
+}
+
+// abre el editor. Una semana guardada muestra sus platos; una nueva hereda la lista
+// de no disponibles de la ultima semana guardada (como la asistencia).
 function abrirEditor(lunes) {
     semanaEditando = lunes;
-    borrador = {};
-    for (let i = 0; i < diasSemana.length; i++) {
-        const fecha = sumarDias(lunes, i);
-        const menu = menusDia.find(m => m.fecha === fecha);
-        borrador[fecha] = [];
-        if (menu !== undefined) {
-            for (const mp of menuPlatos.filter(mp => mp.idMenuDia === menu.id)) {
-                borrador[fecha].push(mp.idPlato); // platos que ya estaban
+    noDisponibles = new Set();
+
+    let base = lunes;
+    if (menusDeLaSemana(lunes).length === 0) {
+        base = semanasExistentes().filter(otra => otra < lunes).pop(); // la ultima anterior, o undefined
+    }
+    if (base !== undefined) {
+        const ofrecidos = platosDeLaSemana(base);
+        for (const plato of platos) {
+            const nuncaUsado = !menuPlatos.some(mp => mp.idPlato === plato.id);
+            if (!ofrecidos.has(plato.id) && !(base !== lunes && nuncaUsado)) {
+                noDisponibles.add(plato.id); // un plato recien creado entra disponible en una semana nueva
             }
         }
     }
@@ -131,53 +214,61 @@ function abrirEditor(lunes) {
     renderEditor();
 }
 
-// dibuja una tarjeta por dia con los platos para tildar
+// dibuja la carta de la semana: todos los platos por categoria, se marcan los NO disponibles
 function renderEditor() {
-    const bloqueada = tienePedidos(semanaEditando);
+    const conPedidos = tienePedidos(semanaEditando);
+    const bloqueada = estaBloqueada(semanaEditando);
     const existe = menusDeLaSemana(semanaEditando).length > 0;
 
     document.querySelector('#titulo-editor').textContent = `Semana del ${textoSemana(semanaEditando)}`;
 
-    let estado = 'Semana nueva: todavía no está guardada.';
-    if (bloqueada) {
+    let estado = 'Semana nueva: todavía no está guardada. Trae los no disponibles de la última semana.';
+    if (conPedidos) {
         estado = 'Esta semana ya tiene pedidos: el menú se puede ver pero no modificar.';
+    } else if (bloqueada) {
+        estado = `El límite para cambiar este menú era el ${textoPlazo(calcularLimiteMenu(semanaEditando))}.`;
     } else if (existe && estaPublicada(semanaEditando)) {
-        estado = 'Publicado: los empleados ya lo ven.';
+        estado = semanaEditando === lunesSemanaQueViene()
+            ? 'Publicado: los empleados ya lo ven.'
+            : 'Publicado: los empleados lo ven cuando les toque pedir esa semana.';
     } else if (existe) {
         estado = 'Borrador: los empleados todavía no lo ven.';
     }
     document.querySelector('#estado-editor').textContent = estado;
 
-    let html = '';
-    for (let i = 0; i < diasSemana.length; i++) {
+    // dias con servicio (y los feriados de la semana)
+    const nombres = fechasConServicio(semanaEditando).map(fecha => `${nombresLindos[nombreDia(fecha)]} ${formatearFecha(fecha)}`);
+    let textoDias = 'Vale para: ' + nombres.join(' · ');
+    for (let i = 0; i < DIAS_SERVICIO; i++) {
         const fecha = sumarDias(semanaEditando, i);
-        const titulo = `${nombresLindos[diasSemana[i]]} ${formatearFecha(fecha)}`;
-
         if (feriados.includes(fecha)) {
-            html = html + `<article class="card-dia feriado"><h3>${titulo}</h3><hr><p class="nota-dia">Feriado: sin servicio</p></article>`;
-            continue; // pasa al dia siguiente
+            textoDias = textoDias + ` (${nombresLindos[nombreDia(fecha)]} ${formatearFecha(fecha)}: feriado, sin servicio)`;
         }
+    }
+    document.querySelector('#dias-servicio').textContent = textoDias;
 
+    let html = '';
+    const grupos = platosPorCategoria();
+    for (const categoria of Object.keys(grupos).sort()) {
         let opciones = '';
-        for (const plato of platos) {
-            const tildado = borrador[fecha].includes(plato.id);
-            opciones = opciones + `<label class="opcion-check">
-                <input type="checkbox" data-fecha="${fecha}" value="${plato.id}" ${tildado ? 'checked' : ''} ${bloqueada ? 'disabled' : ''}>
-                ${escaparHtml(plato.nombre)}
+        for (const plato of grupos[categoria]) {
+            const marcado = noDisponibles.has(plato.id);
+            opciones = opciones + `<label class="opcion-carta ${marcado ? 'no-disponible' : ''}">
+                <span>${escaparHtml(plato.nombre)}</span>
+                <span class="marca">${marcado ? 'No disponible' : 'Disponible'}</span>
+                <input type="checkbox" value="${plato.id}" aria-label="${escaparHtml(plato.nombre)} no disponible" ${marcado ? 'checked' : ''} ${bloqueada ? 'disabled' : ''}>
             </label>`;
         }
-        if (borrador[fecha].length === 0) {
-            opciones = opciones + '<p class="nota-dia">Sin menú este día</p>';
-        }
-        html = html + `<article class="card-dia"><h3>${titulo}</h3><hr>${opciones}</article>`;
+        html = html + `<article class="card-dia"><h3>${escaparHtml(categoria)}</h3><hr>${opciones}</article>`;
     }
     diasEditor.innerHTML = html;
+    document.querySelector('#resumen-carta').textContent =
+        `${platos.length - noDisponibles.size} platos disponibles de ${platos.length}. Marcá solo los que no se pueden preparar esta semana.`;
 
-    // si tiene pedidos, todo queda de solo lectura
+    // si tiene pedidos o paso el limite, todo queda de solo lectura
     editor.classList.toggle('editor-bloqueado', bloqueada);
     document.querySelector('#btn-guardar').disabled = bloqueada;
     document.querySelector('#btn-publicar').disabled = bloqueada;
-    document.querySelector('#btn-duplicar').disabled = bloqueada;
     editor.classList.remove('oculto');
 }
 
@@ -187,33 +278,29 @@ function renderEditor() {
 async function guardarSemana(publicar) {
     limpiarMensajes();
 
-    if (tienePedidos(semanaEditando)) {
-        mostrarError('Esta semana ya tiene pedidos: no se puede modificar.');
+    if (estaBloqueada(semanaEditando)) {
+        renderEditor();
+        mostrarError('El menú de esta semana ya no se puede modificar.');
         return;
     }
 
-    // tiene que haber al menos un dia con platos
-    let diasConPlatos = 0;
-    for (let i = 0; i < diasSemana.length; i++) {
-        const fecha = sumarDias(semanaEditando, i);
-        if (!feriados.includes(fecha) && borrador[fecha].length > 0) {
-            diasConPlatos = diasConPlatos + 1;
-        }
-    }
-    if (diasConPlatos === 0) {
-        mostrarError('Elegí al menos un plato para algún día.');
+    // los platos que se ofrecen: todos menos los no disponibles
+    const disponibles = platos.filter(plato => !noDisponibles.has(plato.id)).map(plato => plato.id);
+    if (disponibles.length === 0) {
+        mostrarError('Tiene que quedar al menos un plato disponible.');
         return;
     }
 
-    // arma la semana: para cada dia, los platos tildados (los feriados van sin platos)
+    // la misma carta para cada dia con servicio; los demas (feriados) van sin platos
+    const conServicio = fechasConServicio(semanaEditando);
+    if (conServicio.length === 0) {
+        mostrarError('Esa semana no tiene días con servicio.');
+        return;
+    }
     const dias = [];
-    for (let i = 0; i < diasSemana.length; i++) {
+    for (let i = 0; i < DIAS_SERVICIO; i++) {
         const fecha = sumarDias(semanaEditando, i);
-        let ids = borrador[fecha];
-        if (feriados.includes(fecha)) {
-            ids = []; // los feriados no tienen menu
-        }
-        dias.push({ fecha: fecha, idPlatos: ids });
+        dias.push({ fecha: fecha, idPlatos: conServicio.includes(fecha) ? disponibles : [] });
     }
 
     // el backend crea/actualiza/borra los menu_dia y sus menu_plato (PUT /api/menus/semana)
@@ -226,14 +313,14 @@ async function guardarSemana(publicar) {
         });
         menusDia = await obtenerMenusDia(); // vuelve a leer de la base lo que quedo guardado
         menuPlatos = await obtenerMenuPlatos();
-        renderPlatos(); // los platos que se acaban de usar ya no se pueden borrar
+        renderPlatos(); // los platos que se acaban de publicar ya no se pueden borrar
     } catch (error) {
         mostrarError(error.message); // ej: 'Esta semana ya tiene pedidos: no se puede modificar.'
         return;
     }
 
     if (publicar) {
-        mostrarExito(`Menú de la semana del ${textoSemana(semanaEditando)} publicado: los empleados ya pueden pedir.`);
+        mostrarExito(`Menú de la semana del ${textoSemana(semanaEditando)} publicado.`);
     } else {
         mostrarExito('Borrador guardado. Los empleados todavía no lo ven.');
     }
@@ -251,51 +338,25 @@ listaSemanas.addEventListener('click', function (evento) {
     }
 });
 
-// tildar o destildar un plato de un dia
+// marcar o desmarcar un plato como no disponible
 diasEditor.addEventListener('change', function (evento) {
-    const check = evento.target;
-    const fecha = check.dataset.fecha;
-    const idPlato = Number(check.value); // Number porque value devuelve texto
-
-    if (check.checked) {
-        borrador[fecha].push(idPlato);
+    const idPlato = Number(evento.target.value); // Number porque value devuelve texto
+    if (evento.target.checked) {
+        noDisponibles.add(idPlato);
     } else {
-        borrador[fecha] = borrador[fecha].filter(id => id !== idPlato);
+        noDisponibles.delete(idPlato);
     }
     limpiarMensajes();
     renderEditor();
 });
 
-// crear una semana nueva: la proxima que todavia no tenga menu
+// crear una semana nueva: la proxima que todavia no tenga menu y se pueda publicar
 document.querySelector('#btn-nueva-semana').addEventListener('click', function () {
     let lunes = lunesSemanaQueViene();
-    while (semanasExistentes().includes(lunes)) {
-        lunes = sumarDias(lunes, 7); // si ya existe, prueba con la siguiente
+    while (semanasExistentes().includes(lunes) || limiteVencido(lunes)) {
+        lunes = sumarDias(lunes, 7); // prueba con la siguiente
     }
     abrirEditor(lunes);
-});
-
-// copiar los platos de la semana anterior
-document.querySelector('#btn-duplicar').addEventListener('click', function () {
-    const anterior = sumarDias(semanaEditando, -7);
-    if (menusDeLaSemana(anterior).length === 0) {
-        mostrarError(`La semana del ${textoSemana(anterior)} no tiene menú para copiar.`);
-        return;
-    }
-
-    for (let i = 0; i < diasSemana.length; i++) {
-        const fecha = sumarDias(semanaEditando, i);
-        const menuAnterior = menusDia.find(m => m.fecha === sumarDias(anterior, i)); // mismo dia, una semana antes
-        borrador[fecha] = [];
-        if (menuAnterior !== undefined && !feriados.includes(fecha)) {
-            for (const mp of menuPlatos.filter(mp => mp.idMenuDia === menuAnterior.id)) {
-                borrador[fecha].push(mp.idPlato);
-            }
-        }
-    }
-    limpiarMensajes();
-    mostrarExito('Platos copiados. Revisalos y guardá o publicá.');
-    renderEditor();
 });
 
 document.querySelector('#btn-guardar').addEventListener('click', function () {
@@ -316,21 +377,20 @@ const inputImagen = document.querySelector('#plato-imagen');
 const vistaPrevia = document.querySelector('#plato-vista-previa');
 const MAX_IMAGEN = 2 * 1024 * 1024; // 2 MB, igual que spring.servlet.multipart.max-file-size
 
-// ¿el plato ya se uso en algun menu o pedido? (el backend lo vuelve a controlar al borrar)
-function platoUsado(idPlato) {
-    return menuPlatos.some(mp => mp.idPlato === idPlato) ||
+// ¿el plato ya estuvo en un menu publicado o alguien lo pidio? (el backend lo vuelve a controlar al borrar)
+function platoPublicado(idPlato) {
+    const publicados = menusDia.filter(menu => menu.publicado).map(menu => menu.id);
+    return menuPlatos.some(mp => mp.idPlato === idPlato && publicados.includes(mp.idMenuDia)) ||
         pedidos.some(pedido => pedido.pedidoDias.some(pd => pd.idPlato === idPlato));
 }
 
-// dibuja la lista de platos; los que no se usaron tienen el boton Borrar
-function renderPlatos() {
-    let html = '';
-    for (const plato of platos) {
-        let boton = '<span class="plato-usado">En uso</span>';
-        if (!platoUsado(plato.id)) {
-            boton = `<button type="button" class="btn-borrar-plato" data-plato="${plato.id}">Borrar</button>`;
-        }
-        html = html + `<article class="plato-item">
+// arma la tarjeta de un plato del catalogo; los que no se publicaron tienen el boton Borrar
+function crearItemPlato(plato) {
+    let boton = '<span class="plato-usado" title="Ya se publicó en un menú: se puede marcar como no disponible">Publicado</span>';
+    if (!platoPublicado(plato.id)) {
+        boton = `<button type="button" class="btn-borrar-plato" data-plato="${plato.id}">Borrar</button>`;
+    }
+    return `<article class="plato-item">
             <img src="${escaparHtml(plato.imagen)}" alt="" onerror="this.onerror=null; this.src='assets/img/sin-imagen.svg'">
             <div class="plato-datos">
                 <strong>${escaparHtml(plato.nombre)}</strong>
@@ -338,6 +398,17 @@ function renderPlatos() {
             </div>
             ${boton}
         </article>`;
+}
+
+// dibuja el catalogo agrupado por categoria
+function renderPlatos() {
+    let html = '';
+    const grupos = platosPorCategoria();
+    for (const categoria of Object.keys(grupos).sort()) {
+        html = html + `<h3 class="titulo-categoria">${escaparHtml(categoria)}</h3>`;
+        for (const plato of grupos[categoria]) {
+            html = html + crearItemPlato(plato);
+        }
     }
     listaPlatos.innerHTML = html;
 }
@@ -436,7 +507,7 @@ formPlato.addEventListener('submit', async function (evento) {
     }
 });
 
-// borrar un plato que nunca se uso
+// borrar un plato que nunca se publico
 listaPlatos.addEventListener('click', async function (evento) {
     const boton = evento.target.closest('.btn-borrar-plato');
     if (!boton) {
@@ -452,16 +523,16 @@ listaPlatos.addEventListener('click', async function (evento) {
     try {
         await borrarPlato(idPlato); // DELETE /api/platos/{id}
         platos = platos.filter(p => p.id !== idPlato);
-        // si estaba tildado en la semana que se esta armando (sin guardar), se destilda
-        for (const fecha of Object.keys(borrador)) {
-            borrador[fecha] = borrador[fecha].filter(id => id !== idPlato);
-        }
+        noDisponibles.delete(idPlato);
+        menusDia = await obtenerMenusDia(); // si estaba en un borrador, el backend lo saco de ahi
+        menuPlatos = await obtenerMenuPlatos();
         renderPlatos();
+        renderSemanas();
         refrescarEditor();
         exitoPlato.textContent = `Se borró "${plato.nombre}".`;
         exitoPlato.classList.add('visible');
     } catch (error) {
-        mostrarErrorPlato(error.message); // ej: ya se uso en un menu
+        mostrarErrorPlato(error.message); // ej: ya se publico en un menu
     }
 });
 

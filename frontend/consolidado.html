@@ -6,6 +6,7 @@
     <title>Generar Consolidado | Sistema de Pedidos</title>
     <link rel="stylesheet" href="assets/css/navbar.css">
     <link rel="stylesheet" href="assets/css/consolidado.css">
+    <style id="hoja-pdf"></style> <!-- tamaño de la hoja del PDF (lo pone consolidado.js) -->
 </head>
 <body>
 
@@ -14,25 +15,30 @@
 <main class="main-content">
 
     <header class="page-header">
-        <h1>Consolidado Semanal</h1>
+        <h1>Consolidado</h1>
         <p class="description">
-            Cantidades de cada plato de los pedidos confirmados de la semana. Descargalo en PDF para pasárselo al restaurante.
+            Cantidades de cada plato de los pedidos confirmados, por semana o por día. Descargalo en PDF para pasárselo al restaurante.
         </p>
     </header>
 
     <!-- Controles -->
     <div class="controls">
-        <div class="form-group">
-            <label for="semana">Semana de consolidado</label>
-            <select id="semana">
-                <option value="">Elegí una semana</option>
-            </select>
+        <div class="campos-consolidado">
+            <div class="form-group">
+                <label for="semana">Semana</label>
+                <select id="semana"></select>
+            </div>
+            <div class="form-group">
+                <label for="dia">Ver</label>
+                <select id="dia"></select>
+            </div>
             <p id="error-consolidado" class="mensaje-error"></p>
         </div>
 
         <div class="actions">
             <button type="button" id="btn-generar" class="btn btn-secondary">Generar</button>
-            <button type="button" id="btn-pdf" class="btn btn-primary">Descargar PDF</button>
+            <button type="button" id="btn-pdf-semanal" class="btn btn-primary">PDF semanal</button>
+            <button type="button" id="btn-pdf-diario" class="btn btn-primary">PDF diario</button>
         </div>
     </div>
     <p id="mensaje-exito" class="mensaje-exito"></p>
@@ -40,35 +46,51 @@
     <!-- mensajes de cargando, vacio y error (los pone el JS) -->
     <div id="estado-consolidado"></div>
 
-    <!-- resultado (se muestra al generar) -->
+    <!-- resultado (se muestra al generar). Es lo unico que sale en el PDF -->
     <div id="resultado-consolidado" class="oculto">
+
+        <header class="encabezado-planilla">
+            <h2 id="titulo-planilla"></h2>
+            <p id="subtitulo-planilla"></p>
+        </header>
 
         <p id="aviso-pendientes" class="aviso-pendientes oculto"></p>
 
-        <!-- Lista del dia para cocina -->
+        <!-- cantidades: platos x dias (las cuenta MySQL) -->
         <section class="consolidado-section">
-            <h2>Cantidades por día (para cocina)</h2>
-            <div id="totales-dia" class="dias-cocina"></div>
+            <h2>Cantidades para cocina</h2>
+            <table class="consolidado-table tabla-cantidades">
+                <thead id="cabecera-cantidades"></thead>
+                <tbody id="lista-cantidades"></tbody>
+            </table>
         </section>
 
-        <!-- Tabla de Consolidado -->
+        <!-- pedidos: empleados x dias -->
         <section class="consolidado-section">
-            <h2>Pedidos confirmados de la semana</h2>
-
-            <table class="consolidado-table">
-                <thead>
-                <tr>
-                    <th>Empleado</th>
-                    <th>Días y platos</th>
-                </tr>
-                </thead>
+            <h2>Pedidos confirmados</h2>
+            <table class="consolidado-table tabla-pedidos">
+                <thead id="cabecera-pedidos"></thead>
                 <tbody id="lista-consolidado"></tbody>
             </table>
         </section>
 
+        <!-- renglones en blanco para completar a mano (solo en el PDF) -->
+        <section class="consolidado-section solo-pdf">
+            <h2>Pedidos fuera de término (a mano)</h2>
+            <p>No están en el sistema ni se suman a las cantidades de arriba.</p>
+            <table class="consolidado-table tabla-a-mano">
+                <thead><tr><th>Empleado</th><th>Día</th><th>Plato</th><th>Nota</th></tr></thead>
+                <tbody>
+                    <tr><td></td><td></td><td></td><td></td></tr>
+                    <tr><td></td><td></td><td></td><td></td></tr>
+                    <tr><td></td><td></td><td></td><td></td></tr>
+                </tbody>
+            </table>
+        </section>
+
         <!-- Totales -->
-        <aside class="totales-section">
-            <h3>Totales por opción semanal</h3>
+        <aside class="totales-section" id="seccion-totales">
+            <h3>Total de la semana por plato</h3>
             <ul id="totales-semana" class="totales-list"></ul>
 
             <div class="resumen-total">

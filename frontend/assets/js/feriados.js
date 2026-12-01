@@ -48,8 +48,8 @@ function tienePedidosEseDia(fecha) {
 function crearCelda(fecha, numero) {
     const dia = new Date(fecha + 'T00:00:00');
 
-    if (dia.getDay() === 0) {
-        return `<td class="finde"><label>${numero}</label></td>`; // domingo: no hay servicio
+    if (dia.getDay() === 0 || dia.getDay() === 6) {
+        return `<td class="finde"><label>${numero}</label></td>`; // fin de semana: no hay servicio
     }
 
     if (feriados.includes(fecha)) {

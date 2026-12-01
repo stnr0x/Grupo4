@@ -93,6 +93,31 @@
     font-weight: 500;
 }
 
+/* avatar: iniciales, con la foto encima si hay */
+.avatar {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    overflow: hidden;
+    background-color: #B8862B;
+    color: #FFFFFF;
+    font-size: 0.85rem;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
+.avatar img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
 .btn-logout {
     background-color: #6B4423;
     color: #FFFFFF;
@@ -106,6 +131,36 @@
 
 .btn-logout:hover {
     background-color: #5A381C;
+}
+
+/* recordatorio para el empleado (lo arma mostrarRecordatorio de datos.js) */
+.recordatorio {
+    margin: 0;
+    padding: 12px 24px;
+    text-align: center;
+    background-color: #FFF4D6;
+    border-bottom: 1px solid #E0C98F;
+    color: #5A381C;
+    font-family: 'Segoe UI', 'Arial', sans-serif;
+    font-size: 0.95rem;
+}
+
+.recordatorio a {
+    color: inherit;
+    font-weight: 700;
+}
+
+.recordatorio.urgente {
+    background-color: #A71732;
+    border-bottom-color: #7D1126;
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+.recordatorio.cerrado {
+    background-color: #FBEAEA;
+    border-bottom-color: #E3B7BF;
+    color: #A71732;
 }
 
 /* en pantallas chicas los elementos bajan en varias lineas */

@@ -14,6 +14,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 
 import javax.imageio.ImageIO;
@@ -27,15 +28,18 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 
 import ar.edu.pp1.pedidos.dto.PlatoRequest;
+import ar.edu.pp1.pedidos.entidad.MenuDia;
+import ar.edu.pp1.pedidos.entidad.MenuPlato;
 import ar.edu.pp1.pedidos.entidad.Plato;
 import ar.edu.pp1.pedidos.excepcion.ConflictoException;
 import ar.edu.pp1.pedidos.excepcion.ReglaNegocioException;
+import ar.edu.pp1.pedidos.repositorio.MenuDiaRepository;
 import ar.edu.pp1.pedidos.repositorio.MenuPlatoRepository;
 import ar.edu.pp1.pedidos.repositorio.PedidoDiaRepository;
 import ar.edu.pp1.pedidos.repositorio.PlatoRepository;
 
 // Alta y baja de platos: nombre unico, categoria valida, la imagen tiene que ser
-// de verdad un JPG/PNG, y solo se borra un plato que nunca se uso.
+// de verdad un JPG/PNG, y solo se borra un plato que nunca se publico ni se pidio.
 @ExtendWith(MockitoExtension.class)
 class PlatoServiceTest {
 
@@ -44,6 +48,7 @@ class PlatoServiceTest {
     @Mock PlatoRepository platoRepository;
     @Mock MenuPlatoRepository menuPlatoRepository;
     @Mock PedidoDiaRepository pedidoDiaRepository;
+    @Mock MenuDiaRepository menuDiaRepository;
     @TempDir Path carpeta;
 
     private PlatoService service;
@@ -51,7 +56,7 @@ class PlatoServiceTest {
     @BeforeEach
     void armar() {
         AlmacenImagenes almacen = new AlmacenImagenes(carpeta.toString(), URL); // el real, en una carpeta temporal
-        service = new PlatoService(platoRepository, menuPlatoRepository, pedidoDiaRepository, almacen);
+        service = new PlatoService(platoRepository, menuPlatoRepository, pedidoDiaRepository, menuDiaRepository, almacen);
     }
 
     private static byte[] pngDePrueba() throws Exception {
@@ -116,15 +121,48 @@ class PlatoServiceTest {
     }
 
     @Test
-    void noSeBorraUnPlatoQueYaEstaEnUnMenu() {
+    void noSeBorraUnPlatoQueEstaEnUnMenuPublicado() {
         Plato plato = new Plato();
         plato.setId(1L);
         plato.setNombre("Milanesa con puré");
         when(platoRepository.findById(1L)).thenReturn(Optional.of(plato));
-        when(menuPlatoRepository.existsByIdPlato(1L)).thenReturn(true);
+        when(menuPlatoRepository.findByIdPlato(1L)).thenReturn(List.of(opcion(7L, 1L)));
+        when(menuDiaRepository.findById(7L)).thenReturn(Optional.of(menu(7L, true)));
 
         assertThrows(ReglaNegocioException.class, () -> service.borrar(1L));
         verify(platoRepository, never()).delete(any());
+    }
+
+    private MenuPlato opcion(Long idMenuDia, Long idPlato) {
+        MenuPlato opcion = new MenuPlato();
+        opcion.setIdMenuDia(idMenuDia);
+        opcion.setIdPlato(idPlato);
+        return opcion;
+    }
+
+    private MenuDia menu(Long id, boolean publicado) {
+        MenuDia menu = new MenuDia();
+        menu.setId(id);
+        menu.setPublicado(publicado);
+        return menu;
+    }
+
+    @Test
+    void siSoloEstaEnUnBorradorSeSacaDeAhiYSeBorra() {
+        Plato plato = new Plato();
+        plato.setId(13L);
+        plato.setNombre("Lasagna");
+        MenuPlato opcion = opcion(8L, 13L);
+        when(platoRepository.findById(13L)).thenReturn(Optional.of(plato));
+        when(menuPlatoRepository.findByIdPlato(13L)).thenReturn(List.of(opcion));
+        when(menuDiaRepository.findById(8L)).thenReturn(Optional.of(menu(8L, false)));
+        when(menuPlatoRepository.findByIdMenuDia(8L)).thenReturn(List.of()); // era su unico plato
+
+        service.borrar(13L);
+
+        verify(menuPlatoRepository).delete(opcion);
+        verify(menuDiaRepository).deleteById(8L); // el menu no queda vacio
+        verify(platoRepository).delete(plato);
     }
 
     @Test
@@ -136,7 +174,7 @@ class PlatoServiceTest {
         plato.setNombre("Lasagna");
         plato.setImagen(URL + "abc.png");
         when(platoRepository.findById(13L)).thenReturn(Optional.of(plato));
-        when(menuPlatoRepository.existsByIdPlato(13L)).thenReturn(false);
+        when(menuPlatoRepository.findByIdPlato(13L)).thenReturn(List.of());
         when(pedidoDiaRepository.existsByIdPlato(13L)).thenReturn(false);
 
         service.borrar(13L);

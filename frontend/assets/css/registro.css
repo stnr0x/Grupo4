@@ -28,17 +28,6 @@
     line-height: 1.4;
 }
 
-.role-notice {
-    background-color: #F5EFE6;
-    border-left: 4px solid #B8862B;
-    padding: 10px 14px;
-    border-radius: 6px;
-    color: #2B2118;
-    font-size: 0.85rem;
-    margin-bottom: 1.5rem;
-    line-height: 1.4;
-}
-
 .login-redirect-section {
     text-align: center;
     margin-top: 1.75rem;

@@ -7,10 +7,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import ar.edu.pp1.pedidos.dto.PlatoRequest;
+import ar.edu.pp1.pedidos.entidad.MenuDia;
+import ar.edu.pp1.pedidos.entidad.MenuPlato;
 import ar.edu.pp1.pedidos.entidad.Plato;
 import ar.edu.pp1.pedidos.excepcion.ConflictoException;
 import ar.edu.pp1.pedidos.excepcion.NoEncontradoException;
 import ar.edu.pp1.pedidos.excepcion.ReglaNegocioException;
+import ar.edu.pp1.pedidos.repositorio.MenuDiaRepository;
 import ar.edu.pp1.pedidos.repositorio.MenuPlatoRepository;
 import ar.edu.pp1.pedidos.repositorio.PedidoDiaRepository;
 import ar.edu.pp1.pedidos.repositorio.PlatoRepository;
@@ -26,13 +29,16 @@ public class PlatoService {
     private final PlatoRepository platoRepository;
     private final MenuPlatoRepository menuPlatoRepository;
     private final PedidoDiaRepository pedidoDiaRepository;
+    private final MenuDiaRepository menuDiaRepository;
     private final AlmacenImagenes almacenImagenes;
 
     public PlatoService(PlatoRepository platoRepository, MenuPlatoRepository menuPlatoRepository,
-            PedidoDiaRepository pedidoDiaRepository, AlmacenImagenes almacenImagenes) {
+            PedidoDiaRepository pedidoDiaRepository, MenuDiaRepository menuDiaRepository,
+            AlmacenImagenes almacenImagenes) {
         this.platoRepository = platoRepository;
         this.menuPlatoRepository = menuPlatoRepository;
         this.pedidoDiaRepository = pedidoDiaRepository;
+        this.menuDiaRepository = menuDiaRepository;
         this.almacenImagenes = almacenImagenes;
     }
 
@@ -67,18 +73,40 @@ public class PlatoService {
         return platoRepository.save(plato);
     }
 
-    // Borrar: solo si el plato NUNCA se uso en un menu ni en un pedido.
-    // Si ya se uso, borrarlo romperia las FK de menu_plato y pedido_dia, el historial
-    // de Mis pedidos y el consolidado. En la practica, se pueden borrar los platos
-    // recien creados que todavia no se pusieron en ningun menu.
+    // Borrar: solo si el plato nunca estuvo en un menu PUBLICADO y nadie lo pidio.
+    // Si ya se publico, borrarlo romperia el historial de Mis pedidos y el consolidado:
+    // se marca como no disponible. Si solo esta en borradores, se saca de ahi y se borra.
     @Transactional
     public void borrar(Long id) {
         Plato plato = buscar(id);
-        if (menuPlatoRepository.existsByIdPlato(id) || pedidoDiaRepository.existsByIdPlato(id)) {
+        List<MenuPlato> opciones = menuPlatoRepository.findByIdPlato(id);
+        if (pedidoDiaRepository.existsByIdPlato(id) || estaPublicado(opciones)) {
             throw new ReglaNegocioException("\"" + plato.getNombre()
-                    + "\" ya se usó en un menú: no se puede borrar.");
+                    + "\" ya se publicó en un menú: no se puede borrar. Marcalo como no disponible.");
+        }
+
+        // solo esta en borradores: primero se borran esas opciones (FK menu_plato -> plato)
+        for (MenuPlato opcion : opciones) {
+            menuPlatoRepository.delete(opcion);
+        }
+        menuPlatoRepository.flush();
+        for (MenuPlato opcion : opciones) {
+            if (menuPlatoRepository.findByIdMenuDia(opcion.getIdMenuDia()).isEmpty()) {
+                menuDiaRepository.deleteById(opcion.getIdMenuDia()); // un menu sin platos no tiene sentido
+            }
         }
         platoRepository.delete(plato);
         almacenImagenes.borrarSiEsNuestra(plato.getImagen());
+    }
+
+    // ¿alguna de esas opciones es de un menu publicado?
+    private boolean estaPublicado(List<MenuPlato> opciones) {
+        for (MenuPlato opcion : opciones) {
+            MenuDia menu = menuDiaRepository.findById(opcion.getIdMenuDia()).orElse(null);
+            if (menu != null && Boolean.TRUE.equals(menu.getPublicado())) {
+                return true;
+            }
+        }
+        return false;
     }
 }

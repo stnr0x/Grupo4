@@ -4,15 +4,17 @@ let menusDia = [];
 let menuPlatos = [];
 let pedidos = [];
 let usuarios = [];
-let semanaGenerada = ''; // semana del ultimo consolidado generado
+let feriados = [];
 
 //seleccionamos los elementos que ya existe en el html
 const selectSemana = document.querySelector('#semana');
-const btnGenerar = document.querySelector('#btn-generar');
+const selectDia = document.querySelector('#dia');
 const cajaError = document.querySelector('#error-consolidado');
 const mensajeExito = document.querySelector('#mensaje-exito');
 const cajaEstado = document.querySelector('#estado-consolidado');
 const resultado = document.querySelector('#resultado-consolidado');
+
+const TODA_LA_SEMANA = ''; // valor de "Toda la semana" en el select del dia
 
 // nombresLindos, nombreDia, formatearFecha, textoSemana, calcularPlazo y textoPlazo estan en datos.js
 
@@ -22,7 +24,7 @@ function mostrarMensaje(texto, tipo) {
     resultado.classList.add('oculto');
 }
 
-// funcion que trae los datos y arma la lista de semanas
+// funcion que trae los datos y arma las listas para elegir
 async function cargarDatos() {
     mostrarMensaje('Cargando datos...', 'cargando'); // estado cargando, antes del await
 
@@ -33,12 +35,11 @@ async function cargarDatos() {
         }
 
         platos = await obtenerPlatos(); // las funciones obtener... estan en datos.js
-        menusDia = await obtenerMenusDia();
         menuPlatos = await obtenerMenuPlatos();
-        pedidos = await obtenerPedidos(); // ya vienen confirmados si se vencio el plazo
+        feriados = await obtenerFeriados();
         usuarios = await obtenerUsuarios();
-
-        menusDia = menusDia.filter(menu => menu.publicado); // solo los menus publicados
+        menusDia = (await obtenerMenusDia()).filter(menu => menu.publicado); // solo los menus publicados
+        pedidos = await obtenerPedidos(); // ya vienen confirmados si se vencio el plazo
 
         if (menusDia.length === 0) {
             mostrarMensaje('Todavía no hay menús publicados para consolidar.', 'vacio'); // estado vacio
@@ -53,103 +54,161 @@ async function cargarDatos() {
     }
 }
 
-// llena el select con las semanas que tienen menu publicado (sin repetir)
+// ---------- listas para elegir ----------
+
+// el proximo dia habil: hoy se le pasa al restaurante lo de mañana.
+// El viernes propone el lunes, y saltea los feriados.
+function proximoDiaHabil() {
+    let fecha = sumarDias(fechaTexto(ahora()), 1);
+    while (feriados.includes(fecha) || fecha > viernesDe(fecha)) { // despues del viernes: fin de semana
+        fecha = sumarDias(fecha, 1);
+    }
+    return fecha;
+}
+
+// llena el select con las semanas que tienen menu publicado (la mas nueva primero)
+// y deja elegida la del proximo dia habil
 function cargarSemanas() {
     const semanas = [];
     for (const menu of menusDia) {
-        if (!semanas.includes(textoSemana(menu.fecha))) {
-            semanas.push(textoSemana(menu.fecha));
-            selectSemana.innerHTML = selectSemana.innerHTML + `<option value="${menu.fecha}">${textoSemana(menu.fecha)}</option>`;
+        if (!semanas.includes(lunesDe(menu.fecha))) {
+            semanas.push(lunesDe(menu.fecha));
         }
     }
+    semanas.sort().reverse();
+
+    let html = '';
+    for (const lunes of semanas) {
+        html = html + `<option value="${lunes}">${textoSemana(lunes)}</option>`;
+    }
+    selectSemana.innerHTML = html;
+
+    const lunesHabil = lunesDe(proximoDiaHabil());
+    selectSemana.value = semanas.includes(lunesHabil) ? lunesHabil : semanas[0];
+    cargarDias();
 }
+
+// llena el select con los dias de la semana elegida
+function cargarDias() {
+    let html = `<option value="${TODA_LA_SEMANA}">Toda la semana</option>`;
+    for (const menu of menusDeLaSemana(selectSemana.value)) {
+        html = html + `<option value="${menu.fecha}">${textoDia(menu.fecha)}</option>`;
+    }
+    selectDia.innerHTML = html;
+
+    const habil = proximoDiaHabil();
+    const estaHabil = menusDeLaSemana(selectSemana.value).some(menu => menu.fecha === habil);
+    selectDia.value = estaHabil ? habil : TODA_LA_SEMANA;
+}
+
+selectSemana.addEventListener('change', cargarDias);
 
 // ---------- calculos ----------
 
+// ej: 'Miércoles 02/12'
+function textoDia(fecha) {
+    return `${nombresLindos[nombreDia(fecha)]} ${formatearFecha(fecha)}`;
+}
+
+// menus publicados de una semana, de lunes a viernes
+function menusDeLaSemana(lunes) {
+    return menusDia
+        .filter(menu => lunesDe(menu.fecha) === lunes)
+        .sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
 // devuelve los pedidos de una semana con cierto estado
-function pedidosDeLaSemana(fecha, estado) {
-    const semana = textoSemana(fecha);
+function pedidosDeLaSemana(lunes, estado) {
     return pedidos.filter(pedido =>
         pedido.estado === estado &&
-        textoSemana(pedido.pedidoDias[0].fechaEntrega) === semana
+        lunesDe(pedido.pedidoDias[0].fechaEntrega) === lunes
     );
 }
 
-// todos los dias pedidos (PedidoDia) de una lista de pedidos, en un solo array
-function todosLosDias(lista) {
-    const dias = [];
-    for (const pedido of lista) {
-        for (const pd of pedido.pedidoDias) {
-            dias.push(pd);
-        }
-    }
-    return dias;
+function nombreEmpleado(idUsuario) {
+    const usuario = usuarios.find(u => u.id === idUsuario);
+    return usuario === undefined ? 'Empleado ' + idUsuario : `${usuario.apellido}, ${usuario.nombre}`;
 }
 
 // ---------- dibujar ----------
 
-// cantidades de cada plato por dia (la lista del dia para cocina).
+// tabla de cantidades: una fila por plato y una columna por dia.
 // Los numeros los cuenta MySQL: GET /api/consolidado?fecha= (cruce 2, COUNT ... GROUP BY sobre pedido_dia)
-async function renderTotalesPorDia(fecha) {
-    const semana = textoSemana(fecha);
-    const menusSemana = menusDia.filter(menu => textoSemana(menu.fecha) === semana);
-    let html = '';
+async function renderCantidades(menus) {
+    const conteos = [];
+    for (const menu of menus) {
+        conteos.push(await obtenerConsolidado(menu.fecha)); // [{ plato, porciones }]
+    }
 
-    for (const menu of menusSemana) {
-        const opciones = menuPlatos.filter(mp => mp.idMenuDia === menu.id); // platos de ese dia
-        const conteo = await obtenerConsolidado(menu.fecha); // [{ plato, porciones }]
-        let filas = '';
-        let totalDia = 0;
+    const idsMenus = menus.map(menu => menu.id);
+    const ofrecidos = platos.filter(plato =>
+        menuPlatos.some(mp => mp.idPlato === plato.id && idsMenus.includes(mp.idMenuDia)));
 
-        for (const mp of opciones) {
-            const plato = platos.find(p => p.id === mp.idPlato);
-            const fila = conteo.find(c => c.plato === plato.nombre);
+    const totalPorDia = menus.map(() => 0);
+    let filas = '';
+    for (const plato of ofrecidos) {
+        let celdas = '';
+        let totalPlato = 0;
+        for (let i = 0; i < menus.length; i++) {
+            const fila = conteos[i].find(c => c.plato === plato.nombre);
             const cantidad = fila === undefined ? 0 : fila.porciones; // si nadie lo pidio, no viene: es 0
-            totalDia = totalDia + cantidad;
-            let clase = '';
-            if (cantidad === 0) {
-                clase = 'sin-pedidos'; // en gris si nadie lo pidio
-            }
-            filas = filas + `<li class="${clase}"><span>${escaparHtml(plato.nombre)}</span> <strong>× ${cantidad}</strong></li>`;
+            totalPlato = totalPlato + cantidad;
+            totalPorDia[i] = totalPorDia[i] + cantidad;
+            celdas = celdas + `<td class="numero">${cantidad === 0 ? '–' : cantidad}</td>`;
         }
-
-        html = html + `<div class="tarjeta-dia">
-            <h3>${nombresLindos[nombreDia(menu.fecha)]} ${formatearFecha(menu.fecha)}</h3>
-            <ul>${filas}<li class="total-dia"><span>Total del día</span> <span>${totalDia}</span></li></ul>
-        </div>`;
+        if (menus.length > 1) {
+            celdas = celdas + `<td class="numero total">${totalPlato}</td>`;
+        }
+        filas = filas + `<tr class="${totalPlato === 0 ? 'sin-pedidos' : ''}"><td>${escaparHtml(plato.nombre)}</td>${celdas}</tr>`;
     }
-    document.querySelector('#totales-dia').innerHTML = html;
+
+    const total = totalPorDia.reduce((suma, n) => suma + n, 0);
+    let cabecera = '<th>Plato</th>';
+    let pie = '<td>Total del día</td>';
+    for (let i = 0; i < menus.length; i++) {
+        cabecera = cabecera + `<th class="numero">${textoDia(menus[i].fecha)}</th>`;
+        pie = pie + `<td class="numero">${totalPorDia[i]}</td>`;
+    }
+    if (menus.length > 1) {
+        cabecera = cabecera + '<th class="numero">Total</th>';
+        pie = pie + `<td class="numero">${total}</td>`;
+    }
+    document.querySelector('#cabecera-cantidades').innerHTML = `<tr>${cabecera}</tr>`;
+    document.querySelector('#lista-cantidades').innerHTML = filas + `<tr class="total-dia">${pie}</tr>`;
 }
 
-//funcion que arma el html de una fila de la tabla a partir de un pedido
-//solo devuelve el texto, todavia no lo muestra en pantalla
-function crearFila(pedido) {
-    const usuario = usuarios.find(u => u.id === pedido.idUsuario);
-    let detalle = '';
-    for (const pd of pedido.pedidoDias) {
-        const plato = platos.find(p => p.id === pd.idPlato);
-        const nota = pd.comentario ? ` <em>(${escaparHtml(pd.comentario)})</em>` : ''; // nota para la cocina
-        detalle = detalle + `${nombresLindos[nombreDia(pd.fechaEntrega)]} ${formatearFecha(pd.fechaEntrega)}: ${escaparHtml(plato.nombre)}${nota}<br>`;
-    }
-    return `<tr>
-              <td>${escaparHtml(usuario.nombre)} ${escaparHtml(usuario.apellido)}</td>
-              <td>${detalle}</td>
-            </tr>`;
-}
+// grilla de pedidos: una fila por empleado y una columna por dia, con la nota
+function renderGrilla(confirmados, menus) {
+    const ordenados = [...confirmados].sort((a, b) =>
+        nombreEmpleado(a.idUsuario).localeCompare(nombreEmpleado(b.idUsuario), 'es'));
 
-//funcion que dibuja todas las filas de la lista en la tabla
-function renderConsolidado(lista) {
-    const contenedor = document.querySelector('#lista-consolidado');
-    let html = '';
-    for (const pedido of lista) {
-        html = html + crearFila(pedido);
+    let cabecera = '<th>Empleado</th>';
+    for (const menu of menus) {
+        cabecera = cabecera + `<th>${textoDia(menu.fecha)}</th>`;
     }
-    contenedor.innerHTML = html; //recien aca se dibuja en pantalla. mete todas las fila en el tbody
+
+    let filas = '';
+    for (const pedido of ordenados) {
+        let celdas = '';
+        for (const menu of menus) {
+            const pd = pedido.pedidoDias.find(linea => linea.fechaEntrega === menu.fecha);
+            if (pd === undefined) {
+                celdas = celdas + '<td class="vacia">–</td>'; // ese dia no viene
+                continue;
+            }
+            const plato = platos.find(p => p.id === pd.idPlato);
+            const nota = pd.comentario ? `<em class="nota-cocina">${escaparHtml(pd.comentario)}</em>` : ''; // nota para la cocina
+            celdas = celdas + `<td>${escaparHtml(plato.nombre)}${nota}</td>`;
+        }
+        filas = filas + `<tr><td class="empleado">${escaparHtml(nombreEmpleado(pedido.idUsuario))}</td>${celdas}</tr>`;
+    }
+    document.querySelector('#cabecera-pedidos').innerHTML = `<tr>${cabecera}</tr>`;
+    document.querySelector('#lista-consolidado').innerHTML = filas;
 }
 
 // totales de cada plato en toda la semana
-function renderTotalesSemana(confirmados) {
-    const diasPedidos = todosLosDias(confirmados);
+function renderTotales(confirmados) {
+    const diasPedidos = confirmados.flatMap(pedido => pedido.pedidoDias);
     let html = '';
 
     for (const plato of platos) {
@@ -164,66 +223,108 @@ function renderTotalesSemana(confirmados) {
     document.querySelector('#total-menus').textContent = diasPedidos.length; // cada dia pedido es un menu
 }
 
-// ---------- botones ----------
+// ---------- generar ----------
 
-//escucha el click del boton generar
-btnGenerar.addEventListener('click', async function () {
-    const semanaVal = selectSemana.value; // aca lee la semana que el usuario selecciono
-
-    //validacion de que el usuario haya seleccionado una semana
-    if (semanaVal === '') {
-        mostrarError('Por favor seleccione una semana del consolidado valida.');
-        ocultarExito();
-        return; //aca corta, asi no se genera una tabla si hay un error
-    }
-
+// genera el consolidado de una semana, o de un dia. Devuelve true si hay algo para mostrar
+async function generar(lunes, dia) {
     limpiarError();
-    const confirmados = pedidosDeLaSemana(semanaVal, 'CONFIRMADO');
-    const pendientes = pedidosDeLaSemana(semanaVal, 'BORRADOR');
+    ocultarExito();
 
-    // aviso de los pendientes que todavia pueden cambiar (no entran en el consolidado)
-    const aviso = document.querySelector('#aviso-pendientes');
-    if (pendientes.length > 0) {
-        aviso.textContent = `Hay ${pendientes.length} pedido(s) pendiente(s) que no están incluidos: se pueden modificar hasta el ${textoPlazo(calcularPlazo(semanaVal))} y después se confirman solos.`;
-        aviso.classList.remove('oculto');
-    } else {
-        aviso.classList.add('oculto');
-    }
-
-    if (confirmados.length === 0) {
-        ocultarExito();
-        mostrarMensaje('Todavía no hay pedidos confirmados para esa semana.', 'vacio'); // estado vacio
-        semanaGenerada = '';
-        return;
-    }
-
-    // si la semana es valida y hay pedidos, dibujamos todo
     try {
-        await renderTotalesPorDia(semanaVal);
+        pedidos = await obtenerPedidos(); // siempre con lo ultimo de la base
+        let menus = menusDeLaSemana(lunes);
+        let confirmados = pedidosDeLaSemana(lunes, 'CONFIRMADO');
+        if (dia !== TODA_LA_SEMANA) {
+            menus = menus.filter(menu => menu.fecha === dia);
+            confirmados = confirmados.filter(pedido => pedido.pedidoDias.some(pd => pd.fechaEntrega === dia));
+        }
+
+        mostrarAvisoProvisorio(lunes);
+
+        if (confirmados.length === 0) {
+            mostrarMensaje(`Todavía no hay pedidos confirmados para ${dia === TODA_LA_SEMANA ? 'esa semana' : 'ese día'}.`, 'vacio'); // estado vacio
+            return false;
+        }
+
+        await renderCantidades(menus);
+        renderGrilla(confirmados, menus);
+        renderTotales(confirmados);
     } catch (error) {
         console.error('No se pudo generar el consolidado:', error);
         mostrarMensaje('No pudimos generar el consolidado. Probá de nuevo.', 'error');
-        return;
+        return false;
     }
-    renderConsolidado(confirmados);
-    renderTotalesSemana(confirmados);
+
+    const esSemanal = dia === TODA_LA_SEMANA;
+    document.querySelector('#titulo-planilla').textContent = esSemanal
+        ? `Consolidado semanal · ${textoSemana(lunes)}`
+        : `Consolidado diario · ${textoDia(dia)}`;
+    document.querySelector('#subtitulo-planilla').textContent =
+        `Byte — Sistema de Pedidos de Almuerzo · Generado el ${ahora().toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}`;
+    document.querySelector('#seccion-totales').classList.toggle('oculto', !esSemanal); // los totales son de la semana
     cajaEstado.innerHTML = '';
     resultado.classList.remove('oculto');
-    semanaGenerada = textoSemana(semanaVal);
-    mostrarExito(`Consolidado generado con éxito para la semana del ${semanaGenerada}.`);
-});
+    return true;
+}
 
-// descargar PDF: abre la ventana de impresion del navegador (ahi se elige "Guardar como PDF")
-document.querySelector('#btn-pdf').addEventListener('click', function () {
-    if (semanaGenerada === '') {
-        mostrarError('Primero generá el consolidado.');
+// mientras no cierre el plazo, los numeros todavia pueden cambiar
+function mostrarAvisoProvisorio(lunes) {
+    const aviso = document.querySelector('#aviso-pendientes');
+    const plazo = calcularPlazo(lunes);
+    if (ahora() >= plazo) {
+        aviso.classList.add('oculto');
         return;
     }
-    window.print();
+    const pendientes = pedidosDeLaSemana(lunes, 'BORRADOR').length;
+    let texto = `Provisorio: los pedidos se pueden cambiar hasta el ${textoPlazo(plazo)}.`;
+    if (pendientes > 0) {
+        texto = texto + ` Hay ${pendientes} pendiente(s) que no están incluidos y se confirman solos al cierre.`;
+    }
+    aviso.textContent = texto;
+    aviso.classList.remove('oculto');
+}
+
+// ---------- botones ----------
+
+document.querySelector('#btn-generar').addEventListener('click', async function () {
+    if (selectSemana.value === '') {
+        mostrarError('Elegí una semana.');
+        return;
+    }
+    const listo = await generar(selectSemana.value, selectDia.value);
+    if (listo) {
+        mostrarExito('Consolidado generado con éxito.');
+    }
+});
+
+// arma la planilla y abre la ventana de impresion (ahi se elige "Guardar como PDF")
+async function imprimir(dia, orientacion) {
+    if (selectSemana.value === '') {
+        mostrarError('Elegí una semana.');
+        return;
+    }
+    const listo = await generar(selectSemana.value, dia);
+    if (listo) {
+        document.querySelector('#hoja-pdf').textContent = `@page { size: A4 ${orientacion}; margin: 12mm; }`;
+        window.print();
+    }
+}
+
+document.querySelector('#btn-pdf-semanal').addEventListener('click', function () {
+    imprimir(TODA_LA_SEMANA, 'landscape'); // apaisado: entra una columna por dia
+});
+
+document.querySelector('#btn-pdf-diario').addEventListener('click', function () {
+    if (selectDia.value === TODA_LA_SEMANA) {
+        mostrarError('Elegí un día para el PDF diario.');
+        return;
+    }
+    imprimir(selectDia.value, 'portrait');
 });
 
 //funcion para mostrar el mensaje de error
 function mostrarError(mensaje) {
+    ocultarExito();
     cajaError.textContent = mensaje;//pone el texto de error
     cajaError.classList.add('visible');//agrega la clase para que se vea con el estilo del css
 }
@@ -239,10 +340,8 @@ function mostrarExito(mensaje) {
 }
 //funcion para ocultar el mensaje de exito
 function ocultarExito() {
-    if (mensajeExito){ //aca se fija que el elemento exista antes de intentar modificarlo
-        mensajeExito.textContent = '';
-        mensajeExito.classList.remove('visible');
-    }
+    mensajeExito.textContent = '';
+    mensajeExito.classList.remove('visible');
 }
 
 cargarDatos(); // arranca la carga al abrir la pagina

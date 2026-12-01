@@ -57,14 +57,17 @@ function escribir(clave, valor) {
 
 // ---------- fechas (las usan todas las pantallas) ----------
 
-// nombres de los dias en el orden de getDay() (0 = domingo)
+// nombres de los dias en el orden de getDay() (0 = domingo). Estan los 7 porque getDay() los necesita;
+// el servicio es de lunes a viernes (DIAS_SERVICIO)
 const nombresDias = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
 
 // nombres con tilde para mostrar
 const nombresLindos = {
     lunes: 'Lunes', martes: 'Martes', miercoles: 'Miércoles',
-    jueves: 'Jueves', viernes: 'Viernes', sabado: 'Sábado'
+    jueves: 'Jueves', viernes: 'Viernes'
 };
+
+const DIAS_SERVICIO = 5; // de lunes a viernes
 
 // textos de los estados del pedido (los del script: BORRADOR, CONFIRMADO, CANCELADO).
 // Al empleado el BORRADOR se le muestra como "Pendiente" (todavia lo puede cambiar).
@@ -89,7 +92,7 @@ function escaparHtml(texto) {
 // fecha y hora actual
 function ahora() {
     return new Date();
-    //return new Date('2026-10-15T13:00:00'); // para probar: jueves despues de las 12 (plazo vencido)
+    //return new Date('2026-12-03T13:00:00'); // para probar: jueves despues de las 12 (plazo vencido)
 }
 
 // devuelve el nombre del dia de una fecha, ej: '2026-10-19' -> 'lunes'
@@ -104,14 +107,15 @@ function formatearFecha(fecha) {
     return partes[2] + '/' + partes[1];
 }
 
-// semana (lunes a sabado) de una fecha, ej: '2026-10-20' -> '19/10 al 24/10'
+// semana (lunes a viernes) de una fecha, ej: '2026-12-09' -> '07/12 al 11/12'
 function textoSemana(fecha) {
-    const dia = new Date(fecha + 'T00:00:00');
-    const lunes = new Date(dia);
-    lunes.setDate(dia.getDate() - ((dia.getDay() + 6) % 7)); // vuelve al lunes de esa semana
-    const sabado = new Date(lunes);
-    sabado.setDate(lunes.getDate() + 5);
-    return `${lunes.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })} al ${sabado.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })}`;
+    const lunes = lunesDe(fecha);
+    return `${formatearFecha(lunes)} al ${formatearFecha(viernesDe(lunes))}`;
+}
+
+// viernes de la semana de una fecha (ultimo dia con servicio)
+function viernesDe(fecha) {
+    return sumarDias(lunesDe(fecha), DIAS_SERVICIO - 1);
 }
 
 // pasa un Date a texto 'AAAA-MM-DD' (hora local)
@@ -154,11 +158,19 @@ function calcularPlazo(fechaDeLaSemana) {
     return plazo;
 }
 
-// texto del plazo, ej: 'jueves 15/10 a las 12 hs'
+// limite del admin para publicar o cambiar el menu de una semana: un dia antes del
+// cierre, miercoles 12 hs (la misma regla esta en Plazos.limitePublicacion)
+function calcularLimiteMenu(fechaDeLaSemana) {
+    const limite = calcularPlazo(fechaDeLaSemana);
+    limite.setDate(limite.getDate() - 1);
+    return limite;
+}
+
+// texto del plazo, ej: 'jueves 03/12 a las 12 hs'
 function textoPlazo(plazo) {
     const dia = String(plazo.getDate()).padStart(2, '0');
     const mes = String(plazo.getMonth() + 1).padStart(2, '0');
-    return `jueves ${dia}/${mes} a las 12 hs`;
+    return `${nombresLindos[nombresDias[plazo.getDay()]].toLowerCase()} ${dia}/${mes} a las 12 hs`;
 }
 
 // ---------- platos y menus (M3) ----------
@@ -244,6 +256,26 @@ async function actualizarUsuario(usuario) {
     return pedirApi(`/usuarios/${usuario.id}`, 'PUT', usuario);
 }
 
+// POST /api/usuarios/{id}/foto (multipart) -> guarda la foto de perfil en el disco del backend
+async function guardarFoto(idUsuario, archivo) {
+    const formulario = new FormData();
+    formulario.append('foto', archivo);
+    return pedirApi(`/usuarios/${idUsuario}/foto`, 'POST', formulario);
+}
+
+// DELETE /api/usuarios/{id}/foto
+async function borrarFoto(idUsuario) {
+    return pedirApi(`/usuarios/${idUsuario}/foto`, 'DELETE');
+}
+
+// html del avatar: las iniciales, y encima la foto si el usuario subio una.
+// El ?v= evita que el navegador muestre una foto vieja guardada en su cache.
+function crearAvatar(usuario) {
+    const iniciales = (usuario.nombre[0] + usuario.apellido[0]).toUpperCase();
+    const url = `${API.replace('/api', '/imagenes')}/perfil-${usuario.id}.png?v=${Date.now()}`;
+    return `<span class="avatar">${escaparHtml(iniciales)}<img src="${url}" alt="" onerror="this.remove()"></span>`;
+}
+
 // PUT /api/usuarios/{id}/contrasena -> el backend verifica la actual
 async function cambiarContrasena(idUsuario, actual, nueva) {
     return pedirApi(`/usuarios/${idUsuario}/contrasena`, 'PUT', { actual: actual, nueva: nueva });
@@ -316,16 +348,15 @@ async function exigirSesion(soloAdmin) {
 // GET /api/asistencias?idUsuario=&desde=&hasta= -> ['lunes', 'miercoles', ...]
 async function obtenerAsistencia(idUsuario) {
     const lunes = lunesSemanaQueViene();
-    const sabado = sumarDias(lunes, 5);
-    const filas = await pedirApi(`/asistencias?idUsuario=${idUsuario}&desde=${lunes}&hasta=${sabado}`);
+    const filas = await pedirApi(`/asistencias?idUsuario=${idUsuario}&desde=${lunes}&hasta=${viernesDe(lunes)}`);
     return filas.filter(f => f.asiste).map(f => nombreDia(f.fecha));
 }
 
-// PUT /api/asistencias -> una fila por cada dia (lunes a sabado) con asiste true/false
+// PUT /api/asistencias -> una fila por cada dia (lunes a viernes) con asiste true/false
 async function guardarAsistencia(idUsuario, dias) {
     const lunes = lunesSemanaQueViene();
     const filas = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < DIAS_SERVICIO; i++) {
         const fecha = sumarDias(lunes, i);
         filas.push({ idUsuario: idUsuario, fecha: fecha, asiste: dias.includes(nombreDia(fecha)) });
     }
@@ -367,6 +398,51 @@ function buscarPedidoDeLaSemana(pedidos, lunes, idUsuario) {
         pedido.estado !== 'CANCELADO' &&
         textoSemana(pedido.pedidoDias[0].fechaEntrega) === semana
     );
+}
+
+// ---------- recordatorio del empleado ----------
+
+// cartel debajo de la navbar que le recuerda hasta cuando puede pedir.
+// No se guarda nada en la base: se calcula con sus pedidos y el plazo.
+async function mostrarRecordatorio(idUsuario) {
+    const navbar = document.querySelector('#navbar');
+    let cartel = document.querySelector('#recordatorio');
+    if (cartel === null) {
+        cartel = document.createElement('div');
+        cartel.id = 'recordatorio';
+        navbar.insertAdjacentElement('afterend', cartel);
+    }
+
+    try {
+        const pedidos = await obtenerPedidos(idUsuario);
+        const lunes = lunesSemanaQueViene(); // la semana que se esta pidiendo
+        const plazo = calcularPlazo(lunes);
+        const faltanHoras = (plazo - ahora()) / (1000 * 60 * 60);
+        const urgente = faltanHoras <= 24;
+        let html = '';
+
+        // ya cerro la semana que empieza el lunes y no hizo el pedido
+        const proximoLunes = sumarDias(lunesDe(fechaTexto(ahora())), 7);
+        if (proximoLunes !== lunes && buscarPedidoDeLaSemana(pedidos, proximoLunes, idUsuario) === undefined) {
+            html = html + `<p class="recordatorio cerrado">Los pedidos de la semana del ${textoSemana(proximoLunes)} ya cerraron y no hiciste el tuyo. Si lo necesitás, comunicate con la administradora.</p>`;
+        }
+
+        const pedido = buscarPedidoDeLaSemana(pedidos, lunes, idUsuario);
+        const clase = urgente ? 'recordatorio urgente' : 'recordatorio';
+        if (pedido === undefined) {
+            const dias = await obtenerAsistencia(idUsuario);
+            const menus = await obtenerMenusEmpleado(idUsuario);
+            if (dias.length === 0 || menus.length > 0) { // si no hay menu publicado, no hay nada para pedir
+                html = html + `<p class="${clase}">${urgente ? '¡Últimas horas! ' : ''}Todavía no hiciste tu pedido para la semana del ${textoSemana(lunes)}. Los pedidos cierran el ${textoPlazo(plazo)}. <a href="menu.html">Hacer mi pedido</a></p>`;
+            }
+        } else if (pedido.estado === 'BORRADOR') {
+            html = html + `<p class="${clase}">Tu pedido de la semana del ${textoSemana(lunes)} está pendiente. Podés cambiarlo hasta el ${textoPlazo(plazo)}; después se confirma solo. <a href="mis-pedidos.html">Ver mi pedido</a></p>`;
+        }
+        cartel.innerHTML = html;
+    } catch (error) {
+        console.error('No se pudo armar el recordatorio:', error); // la pantalla sigue andando sin el cartel
+        cartel.innerHTML = '';
+    }
 }
 
 // ---------- consolidado (M5) ----------

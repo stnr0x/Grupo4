@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import ar.edu.pp1.pedidos.dto.LoginRequest;
 import ar.edu.pp1.pedidos.entidad.Usuario;
@@ -20,10 +21,13 @@ public class UsuarioService {
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder; // BCrypt (config/PasswordConfig)
+    private final AlmacenImagenes almacenImagenes;
 
-    public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder) {
+    public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder,
+            AlmacenImagenes almacenImagenes) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
+        this.almacenImagenes = almacenImagenes;
     }
 
     public List<Usuario> listar() {
@@ -60,7 +64,10 @@ public class UsuarioService {
         nuevo.setRol(Usuario.EMPLEADO);
         nuevo.setActivo(true);
         nuevo.setContrasena(passwordEncoder.encode(nuevo.getContrasena())); // se guarda el hash, no el texto
-        return usuarioRepository.save(nuevo);
+        Usuario guardado = usuarioRepository.save(nuevo);
+        // si se volvio a correr el script, los ids se repiten: que no herede la foto de otro
+        almacenImagenes.borrarPerfil(guardado.getId());
+        return guardado;
     }
 
     // CU003 / CU004: actualiza los datos personales o da de baja la cuenta.
@@ -91,6 +98,17 @@ public class UsuarioService {
             usuario.setActivo(datos.getActivo());
         }
         return usuarioRepository.save(usuario);
+    }
+
+    // foto de perfil: se guarda en disco, no en la base
+    public void guardarFoto(Long id, MultipartFile foto) {
+        buscar(id);
+        almacenImagenes.guardarPerfil(id, foto);
+    }
+
+    public void borrarFoto(Long id) {
+        buscar(id);
+        almacenImagenes.borrarPerfil(id);
     }
 
     @Transactional

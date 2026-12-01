@@ -13,10 +13,13 @@
 
 <main>
     <h1>Administrar / Publicar Menús</h1>
-    <p class="subtitulo">Elegí los platos de cada día y publicá el menú para que los empleados puedan pedir.</p>
+    <p class="subtitulo">Marcá los platos que no están disponibles en la semana y publicá el menú para que los empleados puedan pedir.</p>
 
     <!-- mensajes de cargando, vacio y error (los pone el JS) -->
     <div id="estado-admin"></div>
+
+    <!-- aviso si falta publicar el menu que se esta pidiendo -->
+    <div id="aviso-menu"></div>
 
     <!-- lista de semanas (la dibuja el JS) -->
     <section id="lista-semanas" class="semana-list"></section>
@@ -27,9 +30,11 @@
         <h2 id="titulo-editor" class="semana-titulo"></h2>
         <p id="estado-editor" class="subtitulo"></p>
 
+        <p id="dias-servicio" class="subtitulo"></p>
+        <p id="resumen-carta" class="resumen-carta"></p>
+
         <section id="dias-editor" class="menu-grid"></section>
 
-        <button type="button" id="btn-duplicar" class="btn-duplicar">Copiar los platos de la semana anterior</button>
         <p id="error-admin" class="error-admin"></p>
 
         <div class="acciones">
@@ -75,10 +80,10 @@
         <p id="exito-plato" class="exito-admin"></p>
 
         <div id="lista-platos" class="lista-platos"></div>
-        <p class="nota-catalogo">Solo se puede borrar un plato que todavía no se usó en ningún menú ni pedido.</p>
+        <p class="nota-catalogo">Un plato que ya se publicó en un menú no se borra: se marca como no disponible en la semana.</p>
     </section>
 
-    <p class="aviso">El menú en Borrador no es visible para los empleados hasta que lo publiques. Una semana que ya tiene pedidos no se puede modificar. Los días marcados en Feriados no tienen servicio.</p>
+    <p class="aviso">El menú en Borrador no es visible para los empleados hasta que lo publiques. Una semana que ya tiene pedidos, o que pasó el miércoles anterior a las 12 hs, no se puede modificar. Los días marcados en Feriados no tienen servicio.</p>
 
     <footer>
         <small>© 2026 Byte — Sistema de Pedidos de Almuerzo</small>

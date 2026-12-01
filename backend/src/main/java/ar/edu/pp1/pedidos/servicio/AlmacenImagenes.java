@@ -1,5 +1,9 @@
 package ar.edu.pp1.pedidos.servicio;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -27,6 +31,9 @@ import ar.edu.pp1.pedidos.excepcion.ReglaNegocioException;
 //   leyendo el archivo: solo pasa si de verdad es un JPG o un PNG.
 @Component
 public class AlmacenImagenes {
+
+    private static final int LADO_PERFIL = 256;
+    private static final long MAX_PIXELES = 25_000_000L; // 25 megapixeles
 
     private final Path carpeta;
     private final String urlBase;
@@ -63,6 +70,72 @@ public class AlmacenImagenes {
             throw new UncheckedIOException("No se pudo guardar la imagen", e);
         }
         return urlBase + nombre;
+    }
+
+    // ---------- foto de perfil ----------
+    // La tabla usuario no tiene columna para la foto: se guarda como perfil-{id}.png
+    // en la misma carpeta. Se recorta cuadrada y se achica a 256 x 256.
+
+    public void guardarPerfil(Long idUsuario, MultipartFile archivo) {
+        byte[] bytes;
+        try {
+            bytes = archivo.getBytes();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        if (formatoReal(bytes) == null) {
+            throw new ReglaNegocioException("La foto tiene que ser un archivo JPG o PNG.");
+        }
+
+        BufferedImage original = leerImagen(bytes);
+        int lado = Math.min(original.getWidth(), original.getHeight());
+        int x = (original.getWidth() - lado) / 2;
+        int y = (original.getHeight() - lado) / 2;
+
+        BufferedImage foto = new BufferedImage(LADO_PERFIL, LADO_PERFIL, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = foto.createGraphics();
+        g.setColor(Color.WHITE); // fondo, por si el PNG es transparente
+        g.fillRect(0, 0, LADO_PERFIL, LADO_PERFIL);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(original, 0, 0, LADO_PERFIL, LADO_PERFIL, x, y, x + lado, y + lado, null);
+        g.dispose();
+
+        try {
+            Files.createDirectories(carpeta);
+            ImageIO.write(foto, "png", archivoPerfil(idUsuario).toFile());
+        } catch (IOException e) {
+            throw new UncheckedIOException("No se pudo guardar la foto", e);
+        }
+    }
+
+    public void borrarPerfil(Long idUsuario) {
+        try {
+            Files.deleteIfExists(archivoPerfil(idUsuario));
+        } catch (IOException e) {
+            throw new UncheckedIOException("No se pudo borrar la foto", e);
+        }
+    }
+
+    private Path archivoPerfil(Long idUsuario) {
+        return carpeta.resolve("perfil-" + idUsuario + ".png");
+    }
+
+    // abre la imagen, controlando antes su tamaño (una imagen chica en disco puede ser enorme en memoria)
+    private BufferedImage leerImagen(byte[] bytes) {
+        try (ImageInputStream entrada = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
+            ImageReader lector = ImageIO.getImageReaders(entrada).next();
+            try {
+                lector.setInput(entrada);
+                if ((long) lector.getWidth(0) * lector.getHeight(0) > MAX_PIXELES) {
+                    throw new ReglaNegocioException("La foto es demasiado grande: usá una más chica.");
+                }
+                return lector.read(0);
+            } finally {
+                lector.dispose();
+            }
+        } catch (IOException e) {
+            throw new ReglaNegocioException("No se pudo leer la foto: probá con otra.");
+        }
     }
 
     // borra la imagen si es una de las que subio el admin (las de assets/img no se tocan)

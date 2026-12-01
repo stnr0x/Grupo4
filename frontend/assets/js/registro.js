@@ -68,7 +68,7 @@ form.addEventListener('submit', async function (evento) {
     // arma el Usuario con los nombres del modelo. El rol (EMPLEADO) y activo los pone el backend.
     let usuario;
     try {
-        usuario = await crearUsuario({ // POST /api/usuarios (datos.js)
+        usuario = await crearUsuario({ // POST /api/auth/registro (datos.js)
             nombre: nombre,
             apellido: apellido,
             correo: email,

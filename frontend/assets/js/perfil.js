@@ -22,11 +22,57 @@ async function cargarDatos() {
         return; // no hay sesion: ya se fue al login
     }
 
+    mostrarRecordatorio(usuario.id); // datos.js
+    dibujarAvatar();
+
     document.querySelector('#nombre').value = usuario.nombre;
     document.querySelector('#apellido').value = usuario.apellido;
     document.querySelector('#correo').value = usuario.correo;
     document.querySelector('#telefono').value = usuario.telefono ?? ''; // puede venir null de la base
 }
+
+// ---------- foto de perfil ----------
+const inputFoto = document.querySelector('#input-foto');
+const errorFoto = document.querySelector('#error-foto');
+
+// dibuja la foto (o las iniciales) en el perfil y en la navbar
+function dibujarAvatar() {
+    document.querySelector('#avatar-perfil').innerHTML = crearAvatar(usuario);
+    document.querySelector('#avatar-navbar').innerHTML = crearAvatar(usuario);
+}
+
+function mostrarErrorFoto(mensaje) {
+    errorFoto.textContent = mensaje;
+    errorFoto.classList.toggle('visible', mensaje !== '');
+}
+
+inputFoto.addEventListener('change', async function () {
+    const archivo = inputFoto.files[0];
+    if (!archivo) {
+        return;
+    }
+    mostrarErrorFoto('');
+    try {
+        if (archivo.size > 2 * 1024 * 1024) {
+            throw new Error('La foto no puede pesar más de 2 MB.'); // mismo limite que el backend
+        }
+        await guardarFoto(usuario.id, archivo); // POST /api/usuarios/{id}/foto
+        dibujarAvatar();
+    } catch (error) {
+        mostrarErrorFoto(error.message);
+    }
+    inputFoto.value = ''; // permite volver a elegir el mismo archivo
+});
+
+document.querySelector('#btn-borrar-foto').addEventListener('click', async function () {
+    mostrarErrorFoto('');
+    try {
+        await borrarFoto(usuario.id);
+        dibujarAvatar();
+    } catch (error) {
+        mostrarErrorFoto(error.message);
+    }
+});
 
 // ---------- datos personales ----------
 formDatos.addEventListener('submit', async function (evento) {
@@ -73,6 +119,7 @@ formDatos.addEventListener('submit', async function (evento) {
     }
 
     document.querySelector('.user-name').textContent = `${usuario.nombre} ${usuario.apellido}`; // actualiza la navbar
+    dibujarAvatar(); // por si cambiaron las iniciales
     mostrarExito('#exito-datos', 'Datos actualizados.');
 });
 

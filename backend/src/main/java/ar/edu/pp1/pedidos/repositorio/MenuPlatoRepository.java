@@ -16,6 +16,6 @@ public interface MenuPlatoRepository extends JpaRepository<MenuPlato, Long> {
 
     void deleteByIdMenuDia(Long idMenuDia);
 
-    // ¿el plato esta en algun menu? (si esta, no se puede borrar)
-    boolean existsByIdPlato(Long idPlato);
+    // en que menus esta un plato (para saber si se puede borrar)
+    List<MenuPlato> findByIdPlato(Long idPlato);
 }

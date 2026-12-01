@@ -49,7 +49,7 @@ public class PlatoController {
         return ResponseEntity.status(HttpStatus.CREATED).body(platoService.crear(datos, imagen));
     }
 
-    // DELETE /api/platos/{id}  -> 204, o 400 si el plato ya se uso en un menu o pedido
+    // DELETE /api/platos/{id}  -> 204, o 400 si el plato ya se publico en un menu o alguien lo pidio
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> borrar(@PathVariable Long id) {
         platoService.borrar(id);

@@ -30,28 +30,45 @@ async function cargarDatos() {
         platos = await obtenerPlatos();
         pedidos = await obtenerPedidos(idUsuario); // GET /api/pedidos?idUsuario= (cruce 3); ya vienen confirmados si se vencio el plazo
         renderPedidos();
+        mostrarRecordatorio(idUsuario); // datos.js
     } catch (error) {
         console.error('No se pudieron cargar los pedidos:', error); // para el programador
         mostrarMensaje('No pudimos cargar tus pedidos. Probá recargar la página.', 'error'); // estado error
     }
 }
 
-// funcion que arma el html de la tarjeta de un pedido
-function crearTarjetaPedido(pedido) {
-    const primera = pedido.pedidoDias[0].fechaEntrega;
-    const plazo = calcularPlazo(primera);
-    const sePuedeModificar = pedido.estado === 'BORRADOR' && ahora() < plazo;
+// true si el pedido ya es historial: se cancelo, o la semana ya termino
+function esHistorial(pedido) {
+    return pedido.estado === 'CANCELADO' || fechaTexto(ahora()) > viernesDe(pedido.pedidoDias[0].fechaEntrega);
+}
 
-    // un renglon por cada dia del pedido
+// renglones del pedido: foto del plato, dia, nombre y nota
+function crearDetalle(pedido) {
     let detalle = '';
     for (const pd of pedido.pedidoDias) {
         const plato = platos.find(p => p.id === pd.idPlato);
         let comentario = '';
         if (pd.comentario) {
-            comentario = ` <em>(${escaparHtml(pd.comentario)})</em>`; // columna comentario de pedido_dia
+            comentario = `<em>${escaparHtml(pd.comentario)}</em>`; // columna comentario de pedido_dia
         }
-        detalle = detalle + `<li><strong>${nombresLindos[nombreDia(pd.fechaEntrega)]} ${formatearFecha(pd.fechaEntrega)}:</strong> ${escaparHtml(plato.nombre)}${comentario}</li>`;
+        detalle = detalle + `<li>
+            <img src="${escaparHtml(plato.imagen)}" alt="" onerror="this.onerror=null; this.src='assets/img/sin-imagen.svg'">
+            <span class="dia-pedido">${nombresLindos[nombreDia(pd.fechaEntrega)]} ${formatearFecha(pd.fechaEntrega)}</span>
+            <span class="plato-pedido">${escaparHtml(plato.nombre)}${comentario}</span>
+        </li>`;
     }
+    return `<ul class="detalle-pedido">${detalle}</ul>`;
+}
+
+function crearBadge(pedido) {
+    return `<span class="badge badge-${pedido.estado.toLowerCase()}">${textosEstado[pedido.estado]}</span>`;
+}
+
+// tarjeta de un pedido actual (el que se esta pidiendo o el de esta semana)
+function crearTarjetaActual(pedido) {
+    const primera = pedido.pedidoDias[0].fechaEntrega;
+    const plazo = calcularPlazo(primera);
+    const sePuedeModificar = ahora() < plazo; // pendiente o confirmado, hasta el jueves 12 hs
 
     // botones segun el estado
     let acciones = '';
@@ -62,40 +79,76 @@ function crearTarjetaPedido(pedido) {
             <button type="button" class="btn-peligro lleno" data-accion="cancelar-si" data-id="${pedido.id}">Sí, cancelar</button>
             <button type="button" data-accion="cancelar-no" data-id="${pedido.id}">No</button>`;
     } else if (sePuedeModificar) {
-        acciones = `
-            <a href="menu.html?editar=${pedido.id}">Modificar</a>
-            <button type="button" class="btn-principal" data-accion="confirmar" data-id="${pedido.id}">Confirmar</button>
-            <button type="button" class="btn-peligro" data-accion="cancelar" data-id="${pedido.id}">Cancelar</button>`;
+        acciones = `<a href="menu.html?editar=${pedido.id}">Modificar</a>`;
+        if (pedido.estado === 'BORRADOR') {
+            acciones = acciones + `<button type="button" class="btn-principal" data-accion="confirmar" data-id="${pedido.id}">Confirmar</button>`;
+        }
+        acciones = acciones + `<button type="button" class="btn-peligro" data-accion="cancelar" data-id="${pedido.id}">Cancelar</button>`;
     }
 
-    let aviso = '';
-    if (sePuedeModificar) {
-        aviso = `<p class="aviso-plazo">Podés modificarlo o cancelarlo hasta el ${textoPlazo(plazo)}. Después se confirma automáticamente.</p>`;
+    let aviso = 'Los pedidos de esta semana ya cerraron.';
+    if (sePuedeModificar && pedido.estado === 'BORRADOR') {
+        aviso = `Podés modificarlo o cancelarlo hasta el ${textoPlazo(plazo)}. Después se confirma automáticamente.`;
+    } else if (sePuedeModificar) {
+        aviso = `Podés modificarlo o cancelarlo hasta el ${textoPlazo(plazo)}. Si lo modificás, vuelve a quedar pendiente.`;
     }
 
-    return `<article class="tarjeta-pedido ${pedido.estado.toLowerCase()}">
+    return `<article class="tarjeta-pedido">
         <div class="tarjeta-cabecera">
-            <h2>Semana del ${textoSemana(primera)}</h2>
-            <span class="badge badge-${pedido.estado.toLowerCase()}">${textosEstado[pedido.estado]}</span>
+            <h3>Semana del ${textoSemana(primera)}</h3>
+            ${crearBadge(pedido)}
         </div>
-        <ul class="detalle-pedido">${detalle}</ul>
-        ${aviso}
+        ${crearDetalle(pedido)}
+        <p class="aviso-plazo">${aviso}</p>
         <div class="acciones-pedido">${acciones}</div>
     </article>`;
 }
 
-// funcion que dibuja todos los pedidos del usuario, del mas nuevo al mas viejo
-function renderPedidos() {
-    const misPedidos = pedidos; // el backend ya los manda filtrados y del mas nuevo al mas viejo
+// tarjeta del historial: plegada y mas apagada
+function crearTarjetaHistorial(pedido, sePuedeRepetir) {
+    let repetir = '';
+    if (sePuedeRepetir) {
+        repetir = `<div class="acciones-pedido"><a href="menu.html?repetir=${pedido.id}">Repetir pedido</a></div>`;
+    }
+    return `<details class="tarjeta-pedido historial">
+        <summary>
+            <span>Semana del ${textoSemana(pedido.pedidoDias[0].fechaEntrega)}</span>
+            ${crearBadge(pedido)}
+        </summary>
+        ${crearDetalle(pedido)}
+        ${repetir}
+    </details>`;
+}
 
-    if (misPedidos.length === 0) {
+// funcion que dibuja los pedidos del usuario: los actuales arriba y el historial abajo
+function renderPedidos() {
+    if (pedidos.length === 0) {
         mostrarMensaje('Todavía no hiciste ningún pedido. <a href="menu.html">Ir al menú</a>', 'vacio'); // estado vacio
         return;
     }
 
-    let html = '';
-    for (const pedido of misPedidos) {
-        html = html + crearTarjetaPedido(pedido);
+    // de la semana mas nueva a la mas vieja (por fecha de entrega, no por id)
+    const ordenados = [...pedidos].sort((a, b) =>
+        b.pedidoDias[0].fechaEntrega.localeCompare(a.pedidoDias[0].fechaEntrega) || b.id - a.id);
+    const actuales = ordenados.filter(pedido => !esHistorial(pedido));
+    const historial = ordenados.filter(esHistorial);
+
+    // "Repetir" solo si todavia no pidio la semana que se esta pidiendo (y esta abierta)
+    const enCurso = lunesSemanaQueViene();
+    const sePuedeRepetir = buscarPedidoDeLaSemana(pedidos, enCurso, idUsuario) === undefined;
+
+    let html = '<h2 class="titulo-seccion">Pedido actual</h2>';
+    if (actuales.length === 0) {
+        html = html + '<p class="mensaje vacio">No tenés ningún pedido en curso. <a href="menu.html">Ir al menú</a></p>';
+    }
+    for (const pedido of actuales) {
+        html = html + crearTarjetaActual(pedido);
+    }
+    if (historial.length > 0) {
+        html = html + '<h2 class="titulo-seccion">Historial</h2>';
+        for (const pedido of historial) {
+            html = html + crearTarjetaHistorial(pedido, sePuedeRepetir);
+        }
     }
     contenedor.innerHTML = html;
 }
@@ -123,9 +176,10 @@ contenedor.addEventListener('click', async function (evento) {
             cancelando = null; // vuelve a los botones normales
         }
         renderPedidos();
+        mostrarRecordatorio(idUsuario); // cambio el estado: se actualiza el cartel
     } catch (error) {
         renderPedidos();
-        contenedor.insertAdjacentHTML('afterbegin', `<p class="mensaje error">${error.message}</p>`);
+        contenedor.insertAdjacentHTML('afterbegin', `<p class="mensaje error">${escaparHtml(error.message)}</p>`);
     }
 });
 

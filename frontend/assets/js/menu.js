@@ -8,6 +8,7 @@ let notas = {}; // nota opcional de cada dia: { idMenuDia: 'Sin sal' } (columna 
 const MAX_NOTA = 200; // el mismo limite que @Size(max = 200) del backend y VARCHAR(200) de la tabla
 let asistencia = []; // dias de asistencia guardados, ej: ['lunes', 'miercoles']
 let pedidoEditando = null; // pedido que se esta modificando (viene de Mis pedidos)
+let pedidoRepetir = null; // pedido anterior que se quiere repetir (viene de Mis pedidos)
 let plazo = null; // jueves a las 12 hs anterior a la semana del menu
 let lunesPedido = null; // lunes de la semana para la que se pide
 let eligiendo = false; // true si la pantalla esta mostrando los platos para elegir
@@ -44,6 +45,8 @@ async function cargarDatos() {
         }
         idUsuario = usuario.id;
 
+        mostrarRecordatorio(idUsuario); // datos.js
+
         lunesPedido = lunesSemanaQueViene(); // semana para la que se pide (datos.js)
         plazo = calcularPlazo(lunesPedido);
 
@@ -61,7 +64,7 @@ async function cargarDatos() {
         const pedidoSemana = buscarPedidoDeLaSemana(pedidos, lunesPedido, idUsuario);
         const idEditar = Number(new URLSearchParams(location.search).get('editar')); // menu.html?editar=1
 
-        if (pedidoSemana !== undefined && pedidoSemana.id === idEditar && pedidoSemana.estado === 'BORRADOR' && plazoAbierto) {
+        if (pedidoSemana !== undefined && pedidoSemana.id === idEditar && plazoAbierto) {
             empezarEdicion(pedidoSemana); // viene de Mis pedidos a modificar
         } else if (pedidoSemana !== undefined) {
             mostrarPedidoHecho(pedidoSemana); // ya pidio esta semana
@@ -71,6 +74,11 @@ async function cargarDatos() {
             return;
         } else {
             document.querySelector('#leyenda-plazo').textContent = `Podés hacer tu pedido hasta el ${textoPlazo(plazo)}.`;
+            const idRepetir = Number(new URLSearchParams(location.search).get('repetir')); // menu.html?repetir=1
+            pedidoRepetir = pedidos.find(pedido => pedido.id === idRepetir) ?? null;
+            if (pedidoRepetir !== null) {
+                repetirPedido(); // viene de Mis pedidos: deja elegidos los mismos platos
+            }
         }
 
         eligiendo = true;
@@ -120,8 +128,39 @@ function empezarEdicion(pedido) {
             }
         }
     }
-    document.querySelector('#leyenda-plazo').textContent = `Estás modificando tu pedido. Podés cambiarlo hasta el ${textoPlazo(plazo)}.`;
+    let leyenda = `Estás modificando tu pedido. Podés cambiarlo hasta el ${textoPlazo(plazo)}.`;
+    if (pedido.estado === 'CONFIRMADO') {
+        leyenda = leyenda + ' Al guardar vuelve a quedar pendiente: confirmalo de nuevo desde Mis pedidos, o se confirma solo al cerrar el plazo.';
+    }
+    document.querySelector('#leyenda-plazo').textContent = leyenda;
     document.querySelector('#btn-guardar-pedido').textContent = 'Guardar cambios';
+}
+
+// deja elegidos los platos de un pedido anterior: lunes con lunes, martes con martes...
+// No guarda nada: el empleado revisa y toca Guardar. Los que no se pueden repetir quedan sin elegir.
+function repetirPedido() {
+    const faltan = [];
+    for (const menu of menusDia) {
+        if (seleccion[menu.id] !== undefined) {
+            continue; // ese dia ya lo eligio
+        }
+        const anterior = pedidoRepetir.pedidoDias.find(pd => nombreDia(pd.fechaEntrega) === nombreDia(menu.fecha));
+        const opcion = anterior && menuPlatos.find(mp => mp.idMenuDia === menu.id && mp.idPlato === anterior.idPlato);
+        if (opcion && opcion.stockDisponible > 0) {
+            seleccion[menu.id] = anterior.idPlato;
+            if (anterior.comentario) {
+                notas[menu.id] = anterior.comentario;
+            }
+        } else {
+            faltan.push(nombresLindos[nombreDia(menu.fecha)]);
+        }
+    }
+
+    let leyenda = `Repetimos tu pedido de la semana del ${textoSemana(pedidoRepetir.pedidoDias[0].fechaEntrega)}. Revisalo y guardalo antes del ${textoPlazo(plazo)}.`;
+    if (faltan.length > 0) {
+        leyenda = leyenda + ` Te falta elegir: ${faltan.join(', ')} (ese día no habías pedido o el plato no está disponible).`;
+    }
+    document.querySelector('#leyenda-plazo').textContent = leyenda;
 }
 
 // esconde la eleccion y muestra la tarjeta del pedido ya hecho
@@ -133,9 +172,12 @@ function mostrarPedidoHecho(pedido) {
         detalle = detalle + `<li><strong>${nombresLindos[nombreDia(pd.fechaEntrega)]} ${formatearFecha(pd.fechaEntrega)}:</strong> ${escaparHtml(plato.nombre)}${nota}</li>`;
     }
 
-    let aviso = 'Tu pedido está confirmado y ya no se puede modificar.';
-    if (pedido.estado === 'BORRADOR') {
-        aviso = `Podés modificarlo o cancelarlo desde Mis pedidos hasta el ${textoPlazo(plazo)}. Después se confirma automáticamente.`;
+    let aviso = 'El plazo cerró: tu pedido ya no se puede modificar.';
+    if (ahora() < plazo) {
+        aviso = `Podés modificarlo o cancelarlo desde Mis pedidos hasta el ${textoPlazo(plazo)}.`;
+        if (pedido.estado === 'BORRADOR') {
+            aviso = aviso + ' Después se confirma automáticamente.';
+        }
     }
 
     tarjetaPedidoHecho.innerHTML = `
@@ -350,6 +392,7 @@ form.addEventListener('submit', async function (evento) {
         } else {
             guardado = await guardarPedido(pedido); // POST /api/pedidos
         }
+        mostrarRecordatorio(idUsuario); // ya pidio: el cartel cambia
         mostrarPedidoHecho(guardado); // esconde la eleccion y muestra el pedido registrado, sin recargar
     } catch (error) {
         // el backend rechazo el pedido: muestra el motivo (plazo cerrado, sin stock, dia no laborable...)
@@ -413,6 +456,10 @@ document.querySelector('#btn-guardar-asistencia').addEventListener('click', asyn
         }
     }
 
+    if (pedidoRepetir !== null) {
+        repetirPedido(); // los dias que se agregaron tambien se repiten
+    }
+    mostrarRecordatorio(idUsuario);
     renderMenuSemana();
     renderResumen();
 });

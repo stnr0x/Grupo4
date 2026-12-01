@@ -33,7 +33,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Responde 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Hay 6 platos (los del script)', () => pm.expect(pm.response.json().length).to.eql(6));"
+                  "pm.test('Hay 12 platos (los del script)', () => pm.expect(pm.response.json().length).to.eql(12));"
                 ]
               }
             }
@@ -751,12 +751,12 @@
           ]
         },
         {
-          "name": "Admin: borrar un plato que está en un menú → 400",
+          "name": "Admin: borrar un plato publicado → 400",
           "request": {
             "method": "DELETE",
             "header": [],
             "url": "{{base}}/platos/1",
-            "description": "Regla de PlatoService.borrar: solo se borra un plato que NUNCA se usó en menu_plato ni en pedido_dia (si no, se romperían el historial y el consolidado)."
+            "description": "Regla de PlatoService.borrar: no se borra un plato que estuvo en un menú PUBLICADO o que alguien pidió."
           },
           "event": [
             {
@@ -925,7 +925,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Responde 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Mensaje: es no laborable', () => pm.expect(pm.response.json().mensaje).to.include('es no laborable'));"
+                  "pm.test('Mensaje: no laborable, o ya pasó el límite para cambiar el menú', () => pm.expect(pm.response.json().mensaje).to.match(/no laborable|ya no se puede cambiar/));"
                 ]
               }
             }
@@ -945,7 +945,7 @@
             "description": "Crea un menu_dia por día con platos y un menu_plato por plato (stock inicial 20). El sábado sin platos no crea menú.\nVerificar: SELECT * FROM menu_dia WHERE fecha >= '2026-12-21'; y SELECT * FROM menu_plato WHERE id_menu_dia IN (...);",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"lunes\": \"2026-12-21\",\n  \"publicar\": true,\n  \"idUsuarioCreador\": 1,\n  \"dias\": [\n    {\n      \"fecha\": \"2026-12-21\",\n      \"idPlatos\": [\n        1,\n        2,\n        3\n      ]\n    },\n    {\n      \"fecha\": \"2026-12-22\",\n      \"idPlatos\": [\n        4,\n        5,\n        6\n      ]\n    },\n    {\n      \"fecha\": \"2026-12-23\",\n      \"idPlatos\": [\n        1,\n        6,\n        3\n      ]\n    },\n    {\n      \"fecha\": \"2026-12-24\",\n      \"idPlatos\": [\n        5,\n        2,\n        4\n      ]\n    },\n    {\n      \"fecha\": \"2026-12-25\",\n      \"idPlatos\": [\n        1,\n        4\n      ]\n    },\n    {\n      \"fecha\": \"2026-12-26\",\n      \"idPlatos\": []\n    }\n  ]\n}",
+              "raw": "{\n  \"lunes\": \"2026-12-21\",\n  \"publicar\": true,\n  \"idUsuarioCreador\": 1,\n  \"dias\": [\n    {\n      \"fecha\": \"2026-12-21\",\n      \"idPlatos\": [\n        1,\n        2,\n        3\n      ]\n    },\n    {\n      \"fecha\": \"2026-12-22\",\n      \"idPlatos\": [\n        4,\n        5,\n        6\n      ]\n    },\n    {\n      \"fecha\": \"2026-12-23\",\n      \"idPlatos\": [\n        1,\n        6,\n        3\n      ]\n    },\n    {\n      \"fecha\": \"2026-12-24\",\n      \"idPlatos\": [\n        5,\n        2,\n        4\n      ]\n    },\n    {\n      \"fecha\": \"2026-12-25\",\n      \"idPlatos\": [\n        1,\n        4\n      ]\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -973,7 +973,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{base}}/menus?desde=2026-12-21&hasta=2026-12-26",
+            "url": "{{base}}/menus?desde=2026-12-21&hasta=2026-12-25",
             "description": ""
           },
           "event": [
@@ -1020,7 +1020,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{base}}/asistencias?idUsuario=3&desde=2026-10-26&hasta=2026-10-31",
+            "url": "{{base}}/asistencias?idUsuario=3&desde=2026-10-26&hasta=2026-10-30",
             "description": "Una fila por fecha (tabla asistencia). Lucía NO viene el martes 27/10: asiste = false. Por eso Asistencia es una tabla y no un campo del usuario."
           },
           "event": [
@@ -1050,7 +1050,7 @@
             "description": "AsistenciaService.guardar: si ya hay fila para (usuario, fecha) la actualiza; si no, la crea (respeta el UNIQUE).",
             "body": {
               "mode": "raw",
-              "raw": "[\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-21\",\n    \"asiste\": true\n  },\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-22\",\n    \"asiste\": false\n  },\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-23\",\n    \"asiste\": true\n  },\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-24\",\n    \"asiste\": false\n  },\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-25\",\n    \"asiste\": false\n  },\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-26\",\n    \"asiste\": false\n  }\n]",
+              "raw": "[\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-21\",\n    \"asiste\": true\n  },\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-22\",\n    \"asiste\": false\n  },\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-23\",\n    \"asiste\": true\n  },\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-24\",\n    \"asiste\": false\n  },\n  {\n    \"idUsuario\": 3,\n    \"fecha\": \"2026-12-25\",\n    \"asiste\": false\n  }\n]",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1065,7 +1065,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Responde 200', () => pm.response.to.have.status(200));",
-                  "pm.test('6 filas', () => pm.expect(pm.response.json().length).to.eql(6));",
+                  "pm.test('5 filas (lunes a viernes)', () => pm.expect(pm.response.json().length).to.eql(5));",
                   "pm.collectionVariables.set('idAsistenciaMartes', pm.response.json()[1].id);"
                 ]
               }
@@ -1182,7 +1182,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{base}}/asistencias?idUsuario=3&desde=2026-12-21&hasta=2026-12-26",
+            "url": "{{base}}/asistencias?idUsuario=3&desde=2026-12-21&hasta=2026-12-25",
             "description": ""
           },
           "event": [
@@ -1203,7 +1203,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{base}}/asistencias?idUsuario=3&desde=2026-12-28&hasta=2027-01-02",
+            "url": "{{base}}/asistencias?idUsuario=3&desde=2026-12-28&hasta=2027-01-01",
             "description": "AsistenciaService.listar: Lucía no guardó nada para la semana del 28/12, así que se repite su última semana guardada (21/12: lunes, martes y miércoles) con las fechas nuevas. Vienen con id = null porque todavía no están en la tabla; se graban cuando ella guarda. SQL: SELECT * FROM asistencia WHERE id_usuario = 3 AND fecha >= '2026-12-28'; → 0 filas."
           },
           "event": [
@@ -1505,7 +1505,7 @@
               }
             ],
             "url": "{{base}}/pedidos/{{idPedido}}",
-            "description": "PedidoService.modificar: devuelve el stock de las líneas viejas, las borra y graba las nuevas (sigue en BORRADOR).",
+            "description": "PedidoService.modificar: devuelve el stock de las líneas viejas, las borra y graba las nuevas (queda en BORRADOR).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"idUsuario\": 3,\n  \"pedidoDias\": [\n    { \"idMenuDia\": {{menuLunes}}, \"idPlato\": 2, \"fechaEntrega\": \"2026-12-21\" },\n    { \"idMenuDia\": {{menuMartes}}, \"idPlato\": 4, \"fechaEntrega\": \"2026-12-22\", \"comentario\": \"Porción chica\" }\n  ]\n}",
@@ -1545,7 +1545,7 @@
                 "exec": [
                   "pm.test('Responde 200', () => pm.response.to.have.status(200));",
                   "const ps = pm.response.json();",
-                  "pm.test('Dos pedidos', () => pm.expect(ps.length).to.eql(2));",
+                  "pm.test('Cinco pedidos (4 del script y el nuevo)', () => pm.expect(ps.length).to.eql(5));",
                   "pm.test('El pedido 2 tiene el comentario Sin picante', () => pm.expect(ps.find(p => p.id === 2).pedidoDias.map(d => d.comentario)).to.include('Sin picante'));"
                 ]
               }
@@ -1658,7 +1658,7 @@
           ]
         },
         {
-          "name": "Cancelar un pedido ya confirmado → 400",
+          "name": "Confirmar un pedido ya confirmado → 400",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1671,7 +1671,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"estado\": \"CANCELADO\"\n}",
+              "raw": "{\n  \"estado\": \"CONFIRMADO\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1687,6 +1687,77 @@
                 "exec": [
                   "pm.test('Responde 400', () => pm.response.to.have.status(400));",
                   "pm.test('Mensaje: ya está confirmado', () => pm.expect(pm.response.json().mensaje).to.include('ya está confirmado'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Modificar un confirmado → vuelve a BORRADOR",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/pedidos/{{idPedido}}",
+            "description": "PedidoService.modificar: antes del cierre (jueves 12 hs) también se puede modificar un CONFIRMADO; vuelve a BORRADOR.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idUsuario\": 3,\n  \"pedidoDias\": [\n    { \"idMenuDia\": {{menuLunes}}, \"idPlato\": 2, \"fechaEntrega\": \"2026-12-21\" },\n    { \"idMenuDia\": {{menuMartes}}, \"idPlato\": 4, \"fechaEntrega\": \"2026-12-22\", \"comentario\": \"Porción chica\" }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Ahora lunes y martes', () => pm.expect(pm.response.json().pedidoDias.map(d => d.fechaEntrega)).to.eql(['2026-12-21','2026-12-22']));",
+                  "pm.test('Vuelve a BORRADOR', () => pm.expect(pm.response.json().estado).to.eql('BORRADOR'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmarlo de nuevo",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base}}/pedidos/{{idPedido}}/estado",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"CONFIRMADO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('CONFIRMADO', () => pm.expect(pm.response.json().estado).to.eql('CONFIRMADO'));"
                 ]
               }
             }
@@ -1907,7 +1978,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Responde 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Están los 4 del script y los 2 nuevos', () => pm.expect(pm.response.json().length).to.eql(6));"
+                  "pm.test('Están los 68 del script y los 2 nuevos', () => pm.expect(pm.response.json().length).to.eql(70));"
                 ]
               }
             }

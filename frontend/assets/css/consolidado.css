@@ -49,7 +49,7 @@ body {
  */
 
 .main-content {
-    max-width: 900px;
+    max-width: 1100px;
     margin: 2.5rem auto;
     padding: 0 2rem;
     color: #2B2118;
@@ -319,53 +319,69 @@ footer {
     font-size: 0.9rem;
 }
 
-/* tarjetas con las cantidades de cada dia */
-.dias-cocina {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 14px;
-    margin-top: 1rem;
+.campos-consolidado {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    position: relative;
 }
 
-.tarjeta-dia {
-    background-color: #FBF8F3;
-    border: 1px solid #DCCDB5;
-    border-radius: 10px;
-    padding: 12px 14px;
+.campos-consolidado select {
+    min-width: 190px;
 }
 
-.tarjeta-dia h3 {
-    color: #6B4423;
-    font-size: 0.95rem;
-    text-transform: uppercase;
-    margin: 0 0 8px;
-    padding-bottom: 6px;
-    border-bottom: 2px solid #B8862B;
+.encabezado-planilla {
+    text-align: center;
+    margin-bottom: 1rem;
 }
 
-.tarjeta-dia ul {
-    list-style: none;
-    padding: 0;
+.encabezado-planilla h2 {
     margin: 0;
 }
 
-.tarjeta-dia li {
-    display: flex;
-    justify-content: space-between;
-    padding: 4px 0;
-    color: #2B2118;
-    font-size: 0.9rem;
+.encabezado-planilla p {
+    margin: 4px 0 0;
+    color: #7A6A5A;
+    font-size: 0.85rem;
 }
 
-.tarjeta-dia li.sin-pedidos {
+/* planillas: platos x dias y empleados x dias */
+.consolidado-table .numero {
+    text-align: center;
+}
+
+.consolidado-table .total,
+.consolidado-table .total-dia td {
+    font-weight: 700;
+    background-color: #E6DCCB;
+}
+
+.consolidado-table .sin-pedidos td {
     color: #9A8B7A;
 }
 
-.tarjeta-dia .total-dia {
-    border-top: 1px solid #DCCDB5;
-    margin-top: 4px;
-    padding-top: 6px;
-    font-weight: 700;
+.tabla-pedidos td {
+    font-size: 0.85rem;
+    vertical-align: top;
+}
+
+.tabla-pedidos .empleado {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.tabla-pedidos .vacia {
+    color: #9A8B7A;
+}
+
+.nota-cocina {
+    display: block;
+    color: #A71732;
+    font-size: 0.8rem;
+}
+
+.solo-pdf {
+    display: none;
 }
 
 /* estados: cargando, vacio y error */
@@ -396,18 +412,103 @@ footer {
 }
 
 @media (max-width: 768px) {
-    .dias-cocina {
-        grid-template-columns: 1fr 1fr;
-    }
-}
-
-@media (max-width: 480px) {
-    .dias-cocina {
-        grid-template-columns: 1fr;
+    .campos-consolidado .form-group {
+        flex: 1;
     }
 }
 
 /* esconde un elemento (lo pone y lo saca el JS) */
 .oculto {
     display: none;
+}
+
+/*
+   PDF: solo la planilla, con bordes como una hoja de calculo
+*/
+@media print {
+    .navbar,
+    .page-header,
+    .controls,
+    .mensaje-exito,
+    #estado-consolidado,
+    .totales-section,
+    footer {
+        display: none !important;
+    }
+
+    body,
+    .consolidado-section,
+    .totales-section,
+    .aviso-pendientes {
+        background: #FFFFFF;
+        color: #000000;
+        border: none;
+    }
+
+    .main-content {
+        max-width: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .consolidado-section,
+    .totales-section,
+    .aviso-pendientes {
+        padding: 0;
+        margin: 0 0 14px;
+        overflow: visible;
+    }
+
+    .consolidado-section h2 {
+        font-size: 12pt;
+        margin: 0 0 4px;
+    }
+
+    .consolidado-section p {
+        font-size: 9pt;
+        margin: 0 0 4px;
+    }
+
+    .consolidado-table {
+        min-width: 0;
+        margin: 0;
+    }
+
+    .consolidado-table th,
+    .consolidado-table td {
+        border: 1px solid #666666;
+        padding: 1.5px 6px;
+        font-size: 9pt;
+        color: #000000 !important;
+    }
+
+    .consolidado-table th,
+    .consolidado-table .total,
+    .consolidado-table .total-dia td {
+        background-color: #E8E8E8;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+
+    .consolidado-table thead {
+        display: table-header-group; /* repite la cabecera en cada hoja */
+    }
+
+    .consolidado-table tr {
+        break-inside: avoid;
+    }
+
+    .nota-cocina {
+        color: #000000;
+        font-size: 8pt;
+    }
+
+    .solo-pdf {
+        display: block;
+        break-inside: avoid;
+    }
+
+    .tabla-a-mano td {
+        height: 18px;
+    }
 }

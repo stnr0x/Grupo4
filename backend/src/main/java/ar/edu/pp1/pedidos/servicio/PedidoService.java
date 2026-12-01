@@ -116,16 +116,21 @@ public class PedidoService {
         return armarRespuesta(pedido);
     }
 
-    // CU009: modificar los platos de un pedido en BORRADOR, antes del plazo.
+    // CU009: modificar los platos antes del plazo, este pendiente o confirmado.
+    // Un pedido confirmado que se modifica vuelve a BORRADOR: hay que confirmarlo de
+    // nuevo, o se confirma solo cuando cierra el plazo.
     @Transactional
     public PedidoResponse modificar(Long id, PedidoRequest datos) {
         Pedido pedido = buscarPedido(id);
-        if (!Pedido.BORRADOR.equals(pedido.getEstado())) {
-            throw new ReglaNegocioException("Solo se puede modificar un pedido pendiente.");
+        if (Pedido.CANCELADO.equals(pedido.getEstado())) {
+            throw new ReglaNegocioException("Un pedido cancelado no se puede modificar.");
         }
         if (!pedido.getIdUsuario().equals(datos.idUsuario())) {
             throw new ReglaNegocioException("El pedido no es de ese usuario.");
         }
+        // el plazo de la semana que YA tiene el pedido (si no, un pedido cerrado se
+        // podria mover a otra semana todavia abierta)
+        exigirPlazoAbierto(id);
 
         // se devuelve el stock de las lineas viejas y se borran
         liberarStock(pedido.getId());
@@ -138,10 +143,12 @@ public class PedidoService {
         }
 
         guardarLineas(pedido.getId(), datos.pedidoDias());
+        pedido.setEstado(Pedido.BORRADOR); // si estaba confirmado, vuelve a pendiente
+        pedidoRepository.save(pedido);
         return armarRespuesta(pedido);
     }
 
-    // CU008 confirmar / CU010 cancelar. Solo desde BORRADOR y antes del plazo.
+    // CU008 confirmar (un BORRADOR) / CU010 cancelar (un BORRADOR o un CONFIRMADO). Antes del plazo.
     @Transactional
     public PedidoResponse cambiarEstado(Long id, String nuevoEstado) {
         Pedido pedido = buscarPedido(id);
@@ -149,13 +156,10 @@ public class PedidoService {
         if (!Pedido.CONFIRMADO.equals(nuevoEstado) && !Pedido.CANCELADO.equals(nuevoEstado)) {
             throw new ReglaNegocioException("Estado inválido: " + nuevoEstado);
         }
-        if (!Pedido.BORRADOR.equals(pedido.getEstado())) {
+        if (Pedido.CANCELADO.equals(pedido.getEstado()) || nuevoEstado.equals(pedido.getEstado())) {
             throw new ReglaNegocioException("El pedido ya está " + pedido.getEstado().toLowerCase() + ".");
         }
-        List<PedidoDia> lineas = pedidoDiaRepository.findByIdPedidoOrderByFechaEntrega(id);
-        if (!lineas.isEmpty() && !LocalDateTime.now(reloj).isBefore(Plazos.plazoDe(lineas.get(0).getFechaEntrega()))) {
-            throw new ReglaNegocioException("El plazo para cambiar este pedido ya cerró.");
-        }
+        exigirPlazoAbierto(id);
 
         if (Pedido.CANCELADO.equals(nuevoEstado)) {
             liberarStock(id); // las porciones vuelven a estar disponibles
@@ -207,6 +211,14 @@ public class PedidoService {
             throw new ReglaNegocioException("El plazo para pedir esa semana ya cerró (jueves anterior a las 12 hs).");
         }
         return lunes;
+    }
+
+    // Un pedido solo se puede cambiar hasta el cierre de SU semana.
+    private void exigirPlazoAbierto(Long idPedido) {
+        List<PedidoDia> lineas = pedidoDiaRepository.findByIdPedidoOrderByFechaEntrega(idPedido);
+        if (!lineas.isEmpty() && !LocalDateTime.now(reloj).isBefore(Plazos.plazoDe(lineas.get(0).getFechaEntrega()))) {
+            throw new ReglaNegocioException("El plazo para cambiar este pedido ya cerró.");
+        }
     }
 
     // ¿el usuario ya tiene un pedido no cancelado para esa semana? (sin contar el pedido "excepto")

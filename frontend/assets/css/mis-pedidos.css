@@ -38,9 +38,50 @@ h1 {
   padding: 1.2rem 1.5rem;
 }
 
-/* pedido cancelado: mas apagado */
-.tarjeta-pedido.cancelado {
+.titulo-seccion {
+  color: #6B4423;
+  font-size: 16px;
+  margin: 12px 0 0;
+}
+
+/* historial: plegado y mas apagado que el pedido actual */
+.tarjeta-pedido.historial {
   opacity: 0.6;
+  box-shadow: none;
+  background-color: #F1ECE4;
+  padding: 0.8rem 1.5rem;
+}
+
+.tarjeta-pedido.historial[open],
+.tarjeta-pedido.historial:hover {
+  opacity: 0.85;
+}
+
+.historial summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.historial summary::before {
+  content: '▸';
+  color: #6B4423;
+}
+
+.historial[open] summary::before {
+  content: '▾';
+}
+
+.historial summary span:first-child {
+  flex: 1;
+}
+
+.historial[open] summary {
+  margin-bottom: 10px;
 }
 
 .tarjeta-cabecera {
@@ -52,7 +93,7 @@ h1 {
   margin-bottom: 10px;
 }
 
-.tarjeta-cabecera h2 {
+.tarjeta-cabecera h3 {
   color: #2B2118;
   font-size: 15px;
   margin: 0;
@@ -65,10 +106,31 @@ h1 {
 }
 
 .detalle-pedido li {
-  padding: 5px 0;
+  display: grid;
+  grid-template-columns: 64px 110px 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
   border-bottom: 1px solid #E0D4C0;
   color: #2B2118;
   font-size: 14px;
+}
+
+.detalle-pedido img {
+  width: 64px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.dia-pedido {
+  font-weight: 600;
+}
+
+.plato-pedido em {
+  display: block;
+  color: #7A6A5A;
+  font-size: 12px;
 }
 
 .aviso-plazo {

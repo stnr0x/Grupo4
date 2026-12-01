@@ -133,3 +133,37 @@
 #acciones-baja button {
     margin-right: 8px;
 }
+
+/* foto de perfil */
+.foto-perfil {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin: 1rem 0;
+}
+
+.foto-perfil .avatar {
+    width: 88px;
+    height: 88px;
+    font-size: 1.8rem;
+}
+
+#input-foto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.btn-foto {
+    display: inline-block;
+    padding: 8px 14px;
+    border: 1px solid #6B4423;
+    border-radius: 6px;
+    background-color: transparent;
+    color: #6B4423;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+}

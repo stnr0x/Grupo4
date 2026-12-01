@@ -97,6 +97,14 @@ body {
     background-color: #5A381C;
 }
 
+/* ayuda para quien olvido la contrasena (es solo texto: no hay pantalla de recuperacion) */
+.ayuda-clave {
+    margin: 1rem 0 0;
+    text-align: center;
+    font-size: 0.9rem;
+    color: #7A6A5A;
+}
+
 .register-section {
     text-align: center;
     margin-top: 2rem;

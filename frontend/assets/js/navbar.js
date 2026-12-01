@@ -4,14 +4,12 @@
 
 // links de cada rol
 const linksEmpleado = [
-    { texto: 'Inicio', href: 'index.html' },
     { texto: 'Menú', href: 'menu.html' },
     { texto: 'Mis Pedidos', href: 'mis-pedidos.html' },
     { texto: 'Mi Perfil', href: 'perfil.html' }
 ];
 
 const linksAdmin = [
-    { texto: 'Inicio', href: 'index.html' },
     { texto: 'Menús', href: 'administrar-menus.html' },
     { texto: 'Consolidado', href: 'consolidado.html' },
     { texto: 'Feriados', href: 'feriados.html' }
@@ -57,6 +55,7 @@ function dibujarNavbar(usuario) {
             </nav>
 
             <div class="navbar-user">
+                <span id="avatar-navbar">${crearAvatar(usuario)}</span>
                 <span class="user-name">${nombre}</span>
                 <a href="login.html" class="btn-logout">Cerrar sesión</a>
             </div>
